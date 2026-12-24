@@ -1,19 +1,817 @@
-<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17603f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ADE"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>Justificação do ADE</title><style>
-:root{color-scheme:light dark;--bg:#f3f6f4;--card:#fff;--ink:#14231c;--line:#b9c9c0;--a:#17603f;--r:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#101814;--card:#18231d;--ink:#e6efe9;--line:#3a4d43;--a:#6fc49a;--r:#ff8a80}}
-body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink);margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));max-width:960px}input[type=checkbox]{width:auto;transform:scale(1.4)}button{min-height:40px}
-h1,h2{color:var(--a)}label{display:block;margin:8px 0}input{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px;box-sizing:border-box;width:100%}
-.s{overflow-x:auto}table{border-collapse:collapse;min-width:720px;width:100%}td,th{border:1px solid var(--line);padding:3px;text-align:left}td input{min-width:60px}
-button{font:inherit;padding:8px 12px;margin:3px 4px 3px 0;border:1px solid var(--a);border-radius:4px;background:var(--card);color:var(--a)}#res{font-weight:700}#av{color:var(--r)}#av li{margin:4px 0}.ok{color:var(--a)}@media(max-width:720px){table{min-width:0}#t tr:first-child,#c tr:first-child{display:none}#t,#t tbody,#t tr,#t td,#c,#c tbody,#c tr,#c td{display:block;width:100%}#t tr,#c tr{border:1px solid var(--line);border-radius:6px;margin:8px 0;padding:6px;background:var(--card)}#t td,#c td{border:0;padding:3px 0}#t td::before,#c td::before{content:attr(data-l);display:block;font-size:12px;opacity:.7}button{width:100%}}</style></head><body>
-<h1>Justificação do ADE</h1><p>Siga o guião do SDEJT (2024): preencha uma vez e baixe os documentos em Word, já na ordem do processo.</p>
-<h2>Dados gerais</h2><div id="g"></div>
-<h2>Datas-chave</h2><div id="k"></div>
-<h2>Bens e preços</h2><div class="s"><table id="t"></table></div><button onclick="add()">Adicionar bem</button><p id="res"></p>
-<h2>Avisos do guião</h2><div id="av"></div>
-<h2>Processo, na ordem do guião</h2><button onclick="all()">Baixar todos os documentos gerados</button><div class="s"><table id="c"></table></div><p>Carimbar cada folha com «PAGO POR FASE-ADE, 2ª TRANCHE/2026», paginar, rubricar e carimbar com o meio carimbo.</p>
-<h2>Cópia de segurança</h2><button onclick="save('dados_ADE.json',JSON.stringify(S))">Guardar dados</button><label>Abrir dados guardados<input type="file" accept=".json" onchange="this.files[0].text().then(x=>{S=Object.assign(S,JSON.parse(x));draw()})"></label>
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17603f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ADE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Justificação do ADE</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3f6f4;
+  --card: #fff;
+  --ink: #14231c;
+  --line: #b9c9c0;
+  --a: #17603f;
+  --r: #b3261e;
+  --tab-bg: #e8f0eb;
+  --tab-active: #17603f;
+  --tab-text: #14231c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101814;
+    --card: #18231d;
+    --ink: #e6efe9;
+    --line: #3a4d43;
+    --a: #6fc49a;
+    --r: #ff8a80;
+    --tab-bg: #1a2820;
+    --tab-active: #6fc49a;
+    --tab-text: #e6efe9;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  font: 15px system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  margin: 0 auto;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  max-width: 960px;
+}
+h1 { color: var(--a); margin: 0 0 4px; font-size: 1.4rem; }
+h2 { color: var(--a); margin: 0 0 12px; font-size: 1.15rem; }
+.subtitle { margin: 0 0 12px; opacity: .85; font-size: .95rem; }
+
+/* ===== Ecrã de registo / login ===== */
+#auth-screen {
+  max-width: 480px;
+  margin: 24px auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px 20px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.06);
+}
+#auth-screen h1 { text-align: center; margin-bottom: 6px; }
+#auth-screen .subtitle { text-align: center; margin-bottom: 20px; }
+.auth-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.auth-tabs button {
+  flex: 1;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--tab-bg);
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+}
+.auth-tabs button.active {
+  background: var(--a);
+  color: #fff;
+  border-color: var(--a);
+}
+@media (prefers-color-scheme: dark) {
+  .auth-tabs button.active { color: #101814; }
+}
+.field { margin-bottom: 14px; }
+.field label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 500;
+  font-size: .92rem;
+}
+.field .hint {
+  font-size: .8rem;
+  opacity: .7;
+  margin-top: 3px;
+}
+.field-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.field-row select { flex: 0 0 auto; min-width: 120px; }
+.field-row input { flex: 1; }
+input, select {
+  font: inherit;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  width: 100%;
+}
+input:focus, select:focus {
+  outline: 2px solid var(--a);
+  outline-offset: 1px;
+}
+.pin-input {
+  letter-spacing: .4em;
+  font-size: 1.3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.btn-block {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: none;
+  background: var(--a);
+  color: #fff;
+  cursor: pointer;
+  min-height: 48px;
+}
+@media (prefers-color-scheme: dark) {
+  .btn-block { color: #101814; }
+}
+.btn-block:disabled { opacity: .5; cursor: not-allowed; }
+.auth-error {
+  color: var(--r);
+  background: color-mix(in srgb, var(--r) 12%, transparent);
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 12px;
+  display: none;
+  font-size: .92rem;
+}
+.auth-error.show { display: block; }
+.user-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font-size: .9rem;
+}
+.user-bar strong { color: var(--a); }
+.user-bar button {
+  padding: 6px 10px;
+  font-size: .85rem;
+  min-height: 36px;
+  margin: 0;
+}
+
+/* Tabs principais */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 0;
+  border-bottom: 2px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+  padding-top: 4px;
+}
+.tab-btn {
+  font: inherit;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px 8px 0 0;
+  background: var(--tab-bg);
+  color: var(--tab-text);
+  cursor: pointer;
+  min-height: 44px;
+  white-space: nowrap;
+  opacity: .75;
+  transition: background .15s, opacity .15s;
+}
+.tab-btn:hover { opacity: 1; }
+.tab-btn.active {
+  background: var(--tab-active);
+  color: #fff;
+  opacity: 1;
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  .tab-btn.active { color: #101814; }
+}
+.tab-panel {
+  display: none;
+  padding: 16px 0 24px;
+  animation: fadeIn .2s ease;
+}
+.tab-panel.active { display: block; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+label { display: block; margin: 8px 0; }
+input[type=checkbox] { width: auto; transform: scale(1.4); margin-right: 6px; }
+button {
+  font: inherit;
+  padding: 10px 14px;
+  margin: 4px 6px 4px 0;
+  border: 1px solid var(--a);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--a);
+  min-height: 42px;
+  cursor: pointer;
+}
+button.primary {
+  background: var(--a);
+  color: #fff;
+  border-color: var(--a);
+}
+@media (prefers-color-scheme: dark) {
+  button.primary { color: #101814; }
+}
+button:hover { filter: brightness(1.05); }
+.s { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; min-width: 720px; width: 100%; }
+td, th { border: 1px solid var(--line); padding: 4px; text-align: left; }
+td input { min-width: 60px; }
+#res { font-weight: 700; margin: 12px 0; padding: 10px; background: var(--card); border-radius: 6px; border: 1px solid var(--line); }
+#av { color: var(--r); }
+#av li { margin: 4px 0; }
+.ok { color: var(--a); }
+.note { font-size: .9rem; opacity: .85; margin-top: 12px; }
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+#app-screen { display: none; }
+@media (max-width: 640px) {
+  .grid-2 { grid-template-columns: 1fr; }
+  table { min-width: 0; }
+  #t tr:first-child, #c tr:first-child { display: none; }
+  #t, #t tbody, #t tr, #t td,
+  #c, #c tbody, #c tr, #c td { display: block; width: 100%; }
+  #t tr, #c tr {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin: 10px 0;
+    padding: 8px;
+    background: var(--card);
+  }
+  #t td, #c td { border: 0; padding: 4px 0; }
+  #t td::before, #c td::before {
+    content: attr(data-l);
+    display: block;
+    font-size: 12px;
+    opacity: .7;
+  }
+  button { width: 100%; margin: 4px 0; }
+  .tab-btn { flex: 1 1 auto; text-align: center; padding: 10px 8px; font-size: .9rem; }
+  .user-bar { flex-direction: column; align-items: flex-start; }
+}
+
+/* Tema manual */
+body.theme-light {
+  color-scheme: light;
+  --bg: #f3f6f4;
+  --card: #fff;
+  --ink: #14231c;
+  --line: #b9c9c0;
+  --a: #17603f;
+  --r: #b3261e;
+  --tab-bg: #e8f0eb;
+  --tab-active: #17603f;
+  --tab-text: #14231c;
+}
+body.theme-dark {
+  color-scheme: dark;
+  --bg: #101814;
+  --card: #18231d;
+  --ink: #e6efe9;
+  --line: #3a4d43;
+  --a: #6fc49a;
+  --r: #ff8a80;
+  --tab-bg: #1a2820;
+  --tab-active: #6fc49a;
+  --tab-text: #e6efe9;
+}
+body.theme-dark .tab-btn.active,
+body.theme-dark .btn-block,
+body.theme-dark button.primary,
+body.theme-dark .auth-tabs button.active {
+  color: #101814;
+}
+.user-bar-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+</style>
+</head>
+<body>
+
+<!-- ========== ECRÃ DE REGISTO / ENTRADA ========== -->
+<div id="auth-screen">
+  <div style="display:flex;justify-content:flex-end;margin-bottom:4px">
+    <button type="button" id="btn-tema-auth" onclick="alternarTema()" style="font-size:.85rem;min-height:36px;padding:6px 10px">Tema claro/escuro</button>
+  </div>
+  <h1>Justificação do ADE</h1>
+  <p class="subtitle">Registo e acesso ao sistema</p>
+
+  <div class="auth-tabs">
+    <button type="button" id="tab-registo" class="active" onclick="showAuth('registo')">Registo</button>
+    <button type="button" id="tab-entrada" onclick="showAuth('entrada')">Entrar</button>
+  </div>
+
+  <div id="auth-error" class="auth-error"></div>
+
+  <!-- Formulário de REGISTO -->
+  <form id="form-registo" onsubmit="return registar(event)">
+    <div class="field">
+      <label for="reg-nome">Nome do utilizador</label>
+      <input id="reg-nome" type="text" required autocomplete="name" placeholder="Nome completo">
+    </div>
+
+    <div class="field">
+      <label for="reg-funcao">Função na escola</label>
+      <select id="reg-funcao" required>
+        <option value="Professor">Professor</option>
+        <option value="Professora">Professora</option>
+        <option value="Director">Director</option>
+        <option value="Directora">Directora</option>
+      </select>
+      <div class="hint">O sistema pode ser usado por qualquer docente ou membro da direção</div>
+    </div>
+
+    <div class="field">
+      <label for="reg-sdejt">Serviços Distritais de Educação, Juventude e Tecnologia de:</label>
+      <input id="reg-sdejt" type="text" required placeholder="Ex.: Chókwè, Maxixe, Matola…">
+      <div class="hint">Indique o distrito</div>
+    </div>
+
+    <div class="field">
+      <label>Escola</label>
+      <div class="field-row">
+        <select id="reg-tipo-escola" required onchange="atualizarConcordancia()">
+          <option value="Primária">Primária</option>
+          <option value="Secundária">Secundária</option>
+          <option value="Básica">Básica</option>
+        </select>
+        <input id="reg-nome-escola" type="text" required placeholder="Nome da escola (ex.: Chitsongo)">
+      </div>
+      <div class="hint" id="escola-preview">Escola Primária de …</div>
+    </div>
+
+    <div class="field">
+      <label for="reg-cargo">Cargo de direção</label>
+      <select id="reg-cargo" required onchange="atualizarConcordancia()">
+        <option value="Director">Director</option>
+        <option value="Directora">Directora</option>
+      </select>
+      <div class="hint">O texto dos documentos concordará com esta escolha (Director / Directora)</div>
+    </div>
+
+    <div class="field">
+      <label for="reg-nome-dir">Nome do/a Director/a</label>
+      <input id="reg-nome-dir" type="text" required placeholder="Nome completo do/a Director/a">
+    </div>
+
+    <div class="field">
+      <label for="reg-provincia">Província</label>
+      <select id="reg-provincia" required>
+        <option value="">— Selecionar —</option>
+        <option>Maputo Cidade</option>
+        <option>Maputo Província</option>
+        <option>Gaza</option>
+        <option>Inhambane</option>
+        <option>Sofala</option>
+        <option>Manica</option>
+        <option>Tete</option>
+        <option>Zambézia</option>
+        <option>Nampula</option>
+        <option>Cabo Delgado</option>
+        <option>Niassa</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="reg-zip">Zona de Influência Pedagógica (ZIP)</label>
+      <input id="reg-zip" type="text" required placeholder="Ex.: ZIP de Chitsongo, Zona escolar…">
+      <div class="hint">Texto livre — zona pedagógica da escola</div>
+    </div>
+
+    <div class="field">
+      <label for="reg-pin">Senha (4 dígitos)</label>
+      <input id="reg-pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••" autocomplete="new-password">
+    </div>
+
+    <div class="field">
+      <label for="reg-pin2">Confirmar senha</label>
+      <input id="reg-pin2" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••" autocomplete="new-password">
+    </div>
+
+    <button type="submit" class="btn-block">Criar conta e entrar</button>
+  </form>
+
+  <!-- Formulário de ENTRADA -->
+  <form id="form-entrada" style="display:none" onsubmit="return entrar(event)">
+    <div class="field">
+      <label for="login-nome">Nome do utilizador</label>
+      <input id="login-nome" type="text" required autocomplete="username">
+    </div>
+    <div class="field">
+      <label for="login-pin">Senha (4 dígitos)</label>
+      <input id="login-pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••" autocomplete="current-password">
+    </div>
+    <button type="submit" class="btn-block">Entrar</button>
+  </form>
+</div>
+
+
+<!-- ========== ECRÃ DE BOAS-VINDAS ========== -->
+<div id="welcome-screen" style="display:none;max-width:480px;margin:40px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px 22px;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.06)">
+  <div style="font-size:2.5rem;margin-bottom:8px">✓</div>
+  <h1 style="margin-bottom:8px">Conta criada com sucesso</h1>
+  <p class="subtitle" style="margin-bottom:16px">Bem-vindo/a ao sistema de Justificação do ADE.</p>
+  <div id="welcome-details" style="text-align:left;background:var(--bg);border-radius:8px;padding:14px 16px;margin-bottom:20px;font-size:.95rem;line-height:1.55;border:1px solid var(--line)"></div>
+  <button type="button" class="btn-block" onclick="continuarAposBoasVindas()">Continuar para a aplicação</button>
+</div>
+
+<!-- ========== APLICAÇÃO PRINCIPAL ========== -->
+<div id="app-screen">
+  <div class="user-bar">
+    <div>
+      <strong id="user-display-name"></strong>
+      <span id="user-display-escola" style="opacity:.8"></span>
+    </div>
+    <div class="user-bar-actions">
+      <button type="button" id="btn-tema" onclick="alternarTema()" title="Alternar tema claro/escuro">Tema claro/escuro</button>
+      <button type="button" onclick="abrirEditarPerfil()">Editar perfil</button>
+      <button type="button" onclick="sair()">Sair</button>
+    </div>
+  </div>
+
+  <h1>Justificação do ADE</h1>
+  <p class="subtitle">Siga o guião do SDEJT (2024): preencha uma vez e descarregue os documentos em Word, já na ordem do processo.</p>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="dados" role="tab" aria-selected="true">Dados</button>
+    <button class="tab-btn" data-tab="bens" role="tab" aria-selected="false">Bens</button>
+    <button class="tab-btn" data-tab="avisos" role="tab" aria-selected="false">Avisos</button>
+    <button class="tab-btn" data-tab="processo" role="tab" aria-selected="false">Processo</button>
+    <button class="tab-btn" data-tab="backup" role="tab" aria-selected="false">Cópia de segurança</button>
+  </nav>
+
+  <section id="tab-dados" class="tab-panel active" role="tabpanel">
+    <h2>Dados gerais</h2>
+    <div id="g" class="grid-2"></div>
+    <h2 style="margin-top:24px">Datas-chave</h2>
+    <div id="k" class="grid-2"></div>
+  </section>
+
+  <section id="tab-bens" class="tab-panel" role="tabpanel">
+    <h2>Bens e preços</h2>
+    <div class="s"><table id="t"></table></div>
+    <button onclick="add()">Adicionar bem</button>
+    <p id="res"></p>
+  </section>
+
+  <section id="tab-avisos" class="tab-panel" role="tabpanel">
+    <h2>Avisos do guião</h2>
+    <div id="av"></div>
+  </section>
+
+  <section id="tab-processo" class="tab-panel" role="tabpanel">
+    <h2>Processo, na ordem do guião</h2>
+    <button onclick="previewAll()">Pré-visualizar todos</button>
+  <button class="primary" onclick="all()">Descarregar todos os documentos gerados</button>
+    <div class="s" style="margin-top:12px"><table id="c"></table></div>
+    <p class="note">Carimbar cada folha com «PAGO POR FASE-ADE, 2.ª TRANCHE/2026», paginar, rubricar e carimbar com o meio carimbo.</p>
+  </section>
+
+  <section id="tab-backup" class="tab-panel" role="tabpanel">
+    <h2>Cópia de segurança</h2>
+    <p>Guarde os dados preenchidos num ficheiro JSON ou carregue uma cópia anterior.</p>
+    <button class="primary" onclick="save('dados_ADE.json',JSON.stringify(S))">Guardar dados</button>
+    <label style="margin-top:16px">Abrir dados guardados
+      <input type="file" accept=".json" onchange="this.files[0].text().then(x=>{S=Object.assign(S,JSON.parse(x));draw()})">
+    </label>
+  </section>
+</div>
+
+
+
+<!-- Modal Editar perfil -->
+<div id="modal-perfil" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--card);color:var(--ink);border-radius:12px;max-width:480px;width:100%;max-height:90vh;overflow:auto;padding:20px;border:1px solid var(--line)">
+    <h2 style="margin-top:0">Editar perfil</h2>
+    <div id="edit-error" class="auth-error"></div>
+    <form id="form-editar" onsubmit="return guardarPerfil(event)">
+      <div class="field">
+        <label for="edit-nome">Nome do utilizador</label>
+        <input id="edit-nome" type="text" required>
+      </div>
+      <div class="field">
+        <label for="edit-funcao">Função na escola</label>
+        <select id="edit-funcao" required>
+          <option value="Professor">Professor</option>
+          <option value="Professora">Professora</option>
+          <option value="Director">Director</option>
+          <option value="Directora">Directora</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="edit-sdejt">Serviços Distritais de Educação, Juventude e Tecnologia de:</label>
+        <input id="edit-sdejt" type="text" required>
+      </div>
+      <div class="field">
+        <label>Escola</label>
+        <div class="field-row">
+          <select id="edit-tipo-escola" required>
+            <option value="Primária">Primária</option>
+            <option value="Secundária">Secundária</option>
+            <option value="Básica">Básica</option>
+          </select>
+          <input id="edit-nome-escola" type="text" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="edit-cargo">Cargo de direção (documentos)</label>
+        <select id="edit-cargo" required>
+          <option value="Director">Director</option>
+          <option value="Directora">Directora</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="edit-nome-dir">Nome do/a Director/a</label>
+        <input id="edit-nome-dir" type="text" required>
+      </div>
+      <div class="field">
+        <label for="edit-provincia">Província</label>
+        <select id="edit-provincia" required>
+          <option value="">— Selecionar —</option>
+          <option>Maputo Cidade</option>
+          <option>Maputo Província</option>
+          <option>Gaza</option>
+          <option>Inhambane</option>
+          <option>Sofala</option>
+          <option>Manica</option>
+          <option>Tete</option>
+          <option>Zambézia</option>
+          <option>Nampula</option>
+          <option>Cabo Delgado</option>
+          <option>Niassa</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="edit-zip">Zona de Influência Pedagógica (ZIP)</label>
+        <input id="edit-zip" type="text" required>
+      </div>
+      <div class="field">
+        <label for="edit-pin">Nova senha (4 dígitos) — deixe em branco para manter</label>
+        <input id="edit-pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" autocomplete="new-password">
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button type="submit" class="primary" style="flex:1">Guardar</button>
+        <button type="button" onclick="fecharEditarPerfil()" style="flex:1">Cancelar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<!-- Modal Pré-visualização de documentos -->
+<div id="modal-preview" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;flex-direction:column">
+  <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap">
+    <strong style="flex:1;color:var(--a)" id="preview-title">Pré-visualização</strong>
+    <button type="button" onclick="imprimirPreview()">Imprimir</button>
+    <button type="button" class="primary" id="preview-download-btn" onclick="descarregarPreview()">Descarregar Word</button>
+    <button type="button" onclick="fecharPreview()">Fechar</button>
+  </div>
+  <iframe id="preview-frame" style="flex:1;width:100%;border:0;background:#fff" title="Pré-visualização do documento"></iframe>
+</div>
+
 <script>
-const F={ano:'Ano',tr:'Tranche (1ª, 2ª ou única)',val:'Valor da tranche (MT)',escola:'Escola',dir:'Directora/Director da Escola',pres:'Presidente do Conselho da Escola',com:'Comissão de compras (separar com ;)',rec:'Comissão de recepção (separar com ;)',forn:'Três fornecedores (separar com ;)'};
+/* ========== Autenticação / Registo ========== */
+const AUTH_KEY = 'ade_users';
+const SESSION_KEY = 'ade_session';
+
+function getUsers() {
+  try { return JSON.parse(localStorage.getItem(AUTH_KEY) || '{}'); } catch(e) { return {}; }
+}
+function saveUsers(u) {
+  localStorage.setItem(AUTH_KEY, JSON.stringify(u));
+}
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch(e) { return null; }
+}
+function setSession(s) {
+  if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+  else localStorage.removeItem(SESSION_KEY);
+}
+
+function showAuth(mode) {
+  document.getElementById('form-registo').style.display = mode === 'registo' ? 'block' : 'none';
+  document.getElementById('form-entrada').style.display = mode === 'entrada' ? 'block' : 'none';
+  document.getElementById('tab-registo').classList.toggle('active', mode === 'registo');
+  document.getElementById('tab-entrada').classList.toggle('active', mode === 'entrada');
+  clearAuthError();
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+function clearAuthError() {
+  const el = document.getElementById('auth-error');
+  el.textContent = '';
+  el.classList.remove('show');
+}
+
+function atualizarConcordancia() {
+  const tipo = document.getElementById('reg-tipo-escola').value;
+  const nome = document.getElementById('reg-nome-escola').value.trim() || '…';
+  const cargo = document.getElementById('reg-cargo').value;
+  document.getElementById('escola-preview').textContent =
+    'Escola ' + tipo + ' de ' + nome + '  ·  ' + cargo;
+}
+
+document.getElementById('reg-nome-escola')?.addEventListener('input', atualizarConcordancia);
+
+function montarNomeEscola(tipo, nome) {
+  return 'Escola ' + tipo + ' de ' + nome.trim();
+}
+
+function registar(e) {
+  e.preventDefault();
+  clearAuthError();
+
+  const nome = document.getElementById('reg-nome').value.trim();
+  const funcao = document.getElementById('reg-funcao').value;
+  const sdejt = document.getElementById('reg-sdejt').value.trim();
+  const tipo = document.getElementById('reg-tipo-escola').value;
+  const nomeEscola = document.getElementById('reg-nome-escola').value.trim();
+  const cargo = document.getElementById('reg-cargo').value;
+  const nomeDir = document.getElementById('reg-nome-dir').value.trim();
+  const provincia = document.getElementById('reg-provincia').value;
+  const zip = document.getElementById('reg-zip').value.trim();
+  const pin = document.getElementById('reg-pin').value;
+  const pin2 = document.getElementById('reg-pin2').value;
+
+  // Recusar registo se faltar qualquer dado
+  const emFalta = [];
+  if (!nome) emFalta.push('Nome do utilizador');
+  if (!funcao) emFalta.push('Função na escola');
+  if (!sdejt) emFalta.push('Serviços Distritais de Educação, Juventude e Tecnologia');
+  if (!tipo) emFalta.push('Tipo de escola');
+  if (!nomeEscola) emFalta.push('Nome da escola');
+  if (!cargo) emFalta.push('Cargo de direção');
+  if (!nomeDir) emFalta.push('Nome do/a Director/a');
+  if (!provincia) emFalta.push('Província');
+  if (!zip) emFalta.push('Zona de Influência Pedagógica (ZIP)');
+  if (!pin) emFalta.push('Senha');
+  if (!pin2) emFalta.push('Confirmação da senha');
+
+  if (emFalta.length) {
+    showAuthError('Registo recusado. Preencha todos os campos. Em falta: ' + emFalta.join(', ') + '.');
+    return false;
+  }
+  if (!/^\d{4}$/.test(pin)) {
+    showAuthError('Registo recusado. A senha deve ter exatamente 4 dígitos.');
+    return false;
+  }
+  if (pin !== pin2) {
+    showAuthError('Registo recusado. As senhas não coincidem.');
+    return false;
+  }
+
+  const users = getUsers();
+  const key = nome.toLowerCase();
+  if (users[key]) {
+    showAuthError('Registo recusado. Já existe um utilizador com este nome. Escolha «Entrar» ou use outro nome.');
+    return false;
+  }
+
+  const escolaCompleta = montarNomeEscola(tipo, nomeEscola);
+
+  users[key] = {
+    nome,
+    funcao,
+    sdejt,
+    tipoEscola: tipo,
+    nomeEscola,
+    escola: escolaCompleta,
+    cargo,
+    nomeDir,
+    provincia,
+    zip,
+    pin
+  };
+  saveUsers(users);
+
+  aplicarPerfil(users[key]);
+  setSession({ nome: key });
+  mostrarBoasVindas(users[key]);
+  return false;
+}
+
+function mostrarBoasVindas(u) {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'none';
+  const w = document.getElementById('welcome-screen');
+  w.style.display = 'block';
+  document.getElementById('welcome-details').innerHTML =
+    '<p><b>Nome:</b> ' + esc(u.nome) + '</p>' +
+    '<p><b>Função:</b> ' + esc(u.funcao) + '</p>' +
+    '<p><b>SDEJT de:</b> ' + esc(u.sdejt) + '</p>' +
+    '<p><b>Escola:</b> ' + esc(u.escola) + '</p>' +
+    '<p><b>' + esc(u.cargo) + ':</b> ' + esc(u.nomeDir) + '</p>' +
+    '<p><b>Província:</b> ' + esc(u.provincia) + '</p>' +
+    '<p><b>ZIP:</b> ' + esc(u.zip) + '</p>' +
+    '<p style="margin-top:10px;opacity:.85">A conta foi criada com sucesso. Pode avançar para preencher o processo de justificação do ADE.</p>';
+}
+
+function continuarAposBoasVindas() {
+  document.getElementById('welcome-screen').style.display = 'none';
+  const sess = getSession();
+  if (!sess) { document.getElementById('auth-screen').style.display = 'block'; return; }
+  const u = getUsers()[sess.nome];
+  if (u) entrarNaApp(u);
+  else document.getElementById('auth-screen').style.display = 'block';
+}
+
+function entrar(e) {
+  e.preventDefault();
+  clearAuthError();
+  const nome = document.getElementById('login-nome').value.trim();
+  const pin = document.getElementById('login-pin').value;
+  const users = getUsers();
+  const key = nome.toLowerCase();
+  const u = users[key];
+  if (!u || u.pin !== pin) {
+    showAuthError('Nome ou senha incorretos.');
+    return false;
+  }
+  aplicarPerfil(u);
+  setSession({ nome: key });
+  entrarNaApp(u);
+  return false;
+}
+
+function aplicarPerfil(u) {
+  // Atualiza S (dados ADE) com escola e diretor do perfil, se ainda não preenchidos ou para sincronizar
+  if (typeof S !== 'undefined') {
+    S.escola = u.escola;
+    S.dir = u.nomeDir;
+    // Atualiza o rótulo do campo diretor conforme cargo
+    if (typeof F !== 'undefined') {
+      F.dir = u.cargo + ' da Escola';
+    }
+    try { localStorage.ade = JSON.stringify(S); } catch(e) {}
+  }
+}
+
+function entrarNaApp(u) {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  document.getElementById('user-display-name').textContent = u.nome + ' (' + (u.funcao || u.cargo || '') + ')';
+  document.getElementById('user-display-escola').textContent = ' · ' + u.escola;
+  if (typeof draw === 'function') draw();
+}
+
+function sair() {
+  setSession(null);
+  document.getElementById('app-screen').style.display = 'none';
+  const w = document.getElementById('welcome-screen');
+  if (w) w.style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'block';
+  document.getElementById('form-entrada').reset();
+  showAuth('entrada');
+}
+
+function tentarSessao() {
+  const sess = getSession();
+  if (!sess) return;
+  const users = getUsers();
+  const u = users[sess.nome];
+  if (u) {
+    aplicarPerfil(u);
+    entrarNaApp(u);
+  }
+}
+
+const F={ano:'Ano',tr:'Tranche (1ª, 2ª ou única)',val:'Valor da tranche (MT)',escola:'Escola',dir:'Director/Directora da Escola',pres:'Presidente do Conselho da Escola',com:'Comissão de compras (separar com ;)',rec:'Comissão de recepção (separar com ;)',forn:'Três fornecedores (separar com ;)'};
 const HL=['Bem','Qtd. pedida','Preço 1','Preço 2','Preço 3','Qtd. comprada'];
 const K={aut:'Autorização do SDEJT (n.º 5)',dp:'Pedido de cotações (n.º 30)',dab:'Abertura das cotações (n.º 32)',dent:'Entrega dos bens e factura',dpg:'Pagamento'};
 let S={ano:'2026',tr:'2ª',val:'20860',escola:'Escola Primária de Chitsongo',dir:'Laurinda Alberto Z. Langa',pres:'',com:'Celestino Gilberto Lucas Adinane; Victor Inora Chitive; Artimiza Alexandre Maússe',rec:'Laurinda Alberto Zavale Langa; Ramos Ibrahimo Amade; Rosa Haassane Haquimo',forn:'MJ Consultores e Serviços S.U. Limitada; M-Investimentos; Gilmafi Lda',aut:'2026-11-11',dp:'2026-11-11',dab:'2026-11-17',dent:'2026-11-26',dpg:'',ov:{},
@@ -81,7 +879,7 @@ const G={
 41:()=>[head('Termo de recepção dos bens')+`<p>Nos termos do artigo 131 do Decreto 79/2022, de 30 de Dezembro, no dia ${data(DT(41))} a comissão de compras recebeu do fornecedor <b>${W()}</b>, no local de entrega, os bens abaixo:</p>`+tab(['N°','Bem','Quantidade'],S.i.filter(r=>r[5]>0).map((r,n)=>[n+1,esc(r[0]),r[5]]))+sign('A comissão de compras:',L('com'))+`<p>O fornecedor: ______________________</p>`],
 53:()=>[head('Termo de encerramento')+`<p>Aos ${data(DT(53))}, encerra-se o processo de contas de justificação do ${ADE()}, que contém ______ páginas, todas numeradas e rubricadas.</p>`+visto()+pres()]};
 function save(n,c){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c]));a.download=n;a.click()}
-const wrap=p=>'\ufeff<html><head><meta charset="utf-8"><style>body{font-family:"Times New Roman";font-size:12pt}table{border-collapse:collapse}</style></head><body>'+p.join('<br clear="all" style="page-break-before:always">')+'</body></html>';
+const wrap=p=>'\ufeff<html><head><meta charset="utf-8"><style>body{font-family:"Times New Roman";font-size:12pt;margin:24px;line-height:1.4;color:#000}table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:4px 6px;vertical-align:top}h1,h2,h3{text-align:center}@media print{body{margin:12mm}.no-print{display:none!important}}</style></head><body>'+p.join('<br clear="all" style="page-break-before:always">')+'</body></html>';
 const need=n=>n>=19&&n!=13&&n!=53&&n!=26&&n!=30&&n!=1&&n!=2||n==26;
 function one(n){if(over()){alert('O valor ultrapassa a tranche. Corrija as quantidades.');return}if(need(n)&&win()<0){alert('Preencha os preços dos três fornecedores primeiro.');return}save(String(n).padStart(2,'0')+' '+N[n-1]+'.doc',wrap(G[n]()))}
 function all(){if(over()){alert('O valor ultrapassa a tranche. Corrija as quantidades.');return}if(win()<0){alert('Preencha os preços dos três fornecedores primeiro.');return}save('Processo ADE '+S.ano+' '+S.tr+' tranche.doc',wrap(Object.keys(G).flatMap(n=>G[n]())))}
@@ -89,8 +887,210 @@ function res(){const w=win();document.getElementById('res').textContent=w<0?'Pre
 function draw(){g.innerHTML=Object.entries(F).map(([k,n])=>`<label>${n}<input value="${esc(S[k])}" oninput="S['${k}']=this.value;keep();res()"></label>`).join('');
 k.innerHTML=Object.entries(K).map(([q,n])=>`<label>${n}<input type="date" value="${esc(S[q])}" oninput="S['${q}']=this.value;keep();res();rows()"></label>`).join('');
 t.innerHTML='<tr><th>Bem<th>Qtd. pedida<th>Preço 1<th>Preço 2<th>Preço 3<th>Qtd. comprada<th>30%<th>Especificação técnica<th></tr>'+S.i.map((r,n)=>'<tr>'+[0,1,2,3,4,5].map(c=>`<td data-l="${HL[c]}"><input ${c?'type="number" min="0" step="any"':''} value="${esc(r[c])}" oninput="S.i[${n}][${c}]=${c?'+this.value':'this.value'};keep();res()">`).join('')+`<td data-l="30% (critério da escola)"><input type="checkbox" ${r[6]?'checked':''} onchange="S.i[${n}][6]=+this.checked;keep()"><td data-l="Especificação técnica"><input value="${esc(r[7])}" oninput="S.i[${n}][7]=this.value;keep()"><td data-l=""><button onclick="S.i.splice(${n},1);keep();draw()">Apagar</button>`).join('');res();rows()}
-function rows(){c.innerHTML='<tr><th>N°<th>Documento<th>Data<th></tr>'+N.map((x,m)=>{const n=m+1,d=DEF()[n]!==undefined;return`<tr><td data-l="N°">${n}<td data-l="Documento">${x}<td data-l="Data">${d?`<input type="date" value="${DT(n)}" oninput="S.ov[${n}]=this.value;keep();res()">`:'—'}<td data-l="Ficheiro">${G[n]?`<button onclick="one(${n})">Word</button>`:(n==28||n==29?'com o n.º 26':'juntar')}`}).join('')}
+function rows(){c.innerHTML='<tr><th>N°<th>Documento<th>Data<th></tr>'+N.map((x,m)=>{const n=m+1,d=DEF()[n]!==undefined;return`<tr><td data-l="N°">${n}<td data-l="Documento">${x}<td data-l="Data">${d?`<input type="date" value="${DT(n)}" oninput="S.ov[${n}]=this.value;keep();res()">`:'—'}<td data-l="Ficheiro">${G[n]?`<button onclick="previewOne(${n})">Pré-visualizar</button> <button onclick="one(${n})">Word</button>`:(n==28||n==29?'com o n.º 26':'juntar')}`}).join('')}
 function add(){S.i.push(['',1,0,0,0,1,0,'']);keep();draw()}
-draw();
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-</script></body></html>
+
+/* Tabs da app */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Iniciar: tentar sessão existente; senão mostrar registo
+try {
+  // draw is defined above; call after possible profile apply
+  if (typeof draw === 'function') { /* draw will be called on login */ }
+} catch(e) {}
+tentarSessao();
+if (!getSession()) {
+  document.getElementById('auth-screen').style.display = 'block';
+  document.getElementById('app-screen').style.display = 'none';
+  atualizarConcordancia();
+} else {
+  // já dentro da app via tentarSessao
+}
+
+
+/* Tema claro / escuro */
+function aplicarTema(t) {
+  document.body.classList.remove('theme-light', 'theme-dark');
+  if (t === 'light' || t === 'dark') {
+    document.body.classList.add('theme-' + t);
+  }
+  localStorage.setItem('ade_theme', t || 'auto');
+  const labels = { auto: 'Tema: auto', light: 'Tema: claro', dark: 'Tema: escuro' };
+  const label = labels[t] || 'Tema claro/escuro';
+  ['btn-tema', 'btn-tema-auth'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.textContent = label;
+  });
+}
+function alternarTema() {
+  const cur = localStorage.getItem('ade_theme') || 'auto';
+  const next = cur === 'auto' ? 'light' : cur === 'light' ? 'dark' : 'auto';
+  aplicarTema(next);
+}
+(function initTema() {
+  const t = localStorage.getItem('ade_theme') || 'auto';
+  if (t === 'light' || t === 'dark') aplicarTema(t);
+  else aplicarTema('auto');
+})();
+
+/* Editar perfil */
+function abrirEditarPerfil() {
+  const sess = getSession();
+  if (!sess) return;
+  const u = getUsers()[sess.nome];
+  if (!u) return;
+  document.getElementById('edit-nome').value = u.nome || '';
+  document.getElementById('edit-funcao').value = u.funcao || 'Professor';
+  document.getElementById('edit-sdejt').value = u.sdejt || '';
+  document.getElementById('edit-tipo-escola').value = u.tipoEscola || 'Primária';
+  document.getElementById('edit-nome-escola').value = u.nomeEscola || '';
+  document.getElementById('edit-cargo').value = u.cargo || 'Director';
+  document.getElementById('edit-nome-dir').value = u.nomeDir || '';
+  document.getElementById('edit-provincia').value = u.provincia || '';
+  document.getElementById('edit-zip').value = u.zip || '';
+  document.getElementById('edit-pin').value = '';
+  document.getElementById('edit-error').classList.remove('show');
+  document.getElementById('edit-error').textContent = '';
+  const m = document.getElementById('modal-perfil');
+  m.style.display = 'flex';
+}
+function fecharEditarPerfil() {
+  document.getElementById('modal-perfil').style.display = 'none';
+}
+function guardarPerfil(e) {
+  e.preventDefault();
+  const sess = getSession();
+  if (!sess) return false;
+  const users = getUsers();
+  const oldKey = sess.nome;
+  const u = users[oldKey];
+  if (!u) return false;
+
+  const nome = document.getElementById('edit-nome').value.trim();
+  const funcao = document.getElementById('edit-funcao').value;
+  const sdejt = document.getElementById('edit-sdejt').value.trim();
+  const tipo = document.getElementById('edit-tipo-escola').value;
+  const nomeEscola = document.getElementById('edit-nome-escola').value.trim();
+  const cargo = document.getElementById('edit-cargo').value;
+  const nomeDir = document.getElementById('edit-nome-dir').value.trim();
+  const provincia = document.getElementById('edit-provincia').value;
+  const zip = document.getElementById('edit-zip').value.trim();
+  const pinNovo = document.getElementById('edit-pin').value;
+
+  const err = document.getElementById('edit-error');
+  if (!nome || !sdejt || !nomeEscola || !nomeDir || !provincia || !zip) {
+    err.textContent = 'Preencha todos os campos obrigatórios.';
+    err.classList.add('show');
+    return false;
+  }
+  if (pinNovo && !/^\d{4}$/.test(pinNovo)) {
+    err.textContent = 'A senha deve ter exatamente 4 dígitos.';
+    err.classList.add('show');
+    return false;
+  }
+
+  const newKey = nome.toLowerCase();
+  if (newKey !== oldKey && users[newKey]) {
+    err.textContent = 'Já existe outro utilizador com este nome.';
+    err.classList.add('show');
+    return false;
+  }
+
+  const atualizado = {
+    ...u,
+    nome,
+    funcao,
+    sdejt,
+    tipoEscola: tipo,
+    nomeEscola,
+    escola: montarNomeEscola(tipo, nomeEscola),
+    cargo,
+    nomeDir,
+    provincia,
+    zip,
+    pin: pinNovo || u.pin
+  };
+
+  if (newKey !== oldKey) {
+    delete users[oldKey];
+  }
+  users[newKey] = atualizado;
+  saveUsers(users);
+  setSession({ nome: newKey });
+  aplicarPerfil(atualizado);
+  entrarNaApp(atualizado);
+  fecharEditarPerfil();
+  return false;
+}
+
+
+/* Pré-visualização de documentos */
+let _previewHtml = '';
+let _previewName = '';
+
+function abrirPreview(html, titulo, nomeFicheiro) {
+  _previewHtml = html;
+  _previewName = nomeFicheiro || 'documento.doc';
+  document.getElementById('preview-title').textContent = titulo || 'Pré-visualização';
+  const frame = document.getElementById('preview-frame');
+  frame.srcdoc = html;
+  const m = document.getElementById('modal-preview');
+  m.style.display = 'flex';
+}
+
+function fecharPreview() {
+  document.getElementById('modal-preview').style.display = 'none';
+  document.getElementById('preview-frame').srcdoc = '';
+  _previewHtml = '';
+}
+
+function imprimirPreview() {
+  const frame = document.getElementById('preview-frame');
+  try {
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+  } catch (e) {
+    alert('Não foi possível imprimir a pré-visualização.');
+  }
+}
+
+function descarregarPreview() {
+  if (!_previewHtml) return;
+  save(_previewName, _previewHtml);
+}
+
+function previewOne(n) {
+  if (over()) { alert('O valor ultrapassa a tranche. Corrija as quantidades.'); return; }
+  if (need(n) && win() < 0) { alert('Preencha os preços dos três fornecedores primeiro.'); return; }
+  if (!G[n]) return;
+  const html = wrap(G[n]());
+  const nome = String(n).padStart(2, '0') + ' ' + N[n - 1] + '.doc';
+  abrirPreview(html, 'Pré-visualização — ' + N[n - 1], nome);
+}
+
+function previewAll() {
+  if (over()) { alert('O valor ultrapassa a tranche. Corrija as quantidades.'); return; }
+  if (win() < 0) { alert('Preencha os preços dos três fornecedores primeiro.'); return; }
+  const parts = Object.keys(G).flatMap(n => G[n]());
+  const html = wrap(parts);
+  const nome = 'Processo ADE ' + S.ano + ' ' + S.tr + ' tranche.doc';
+  abrirPreview(html, 'Pré-visualização — Processo completo', nome);
+}
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
