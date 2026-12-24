@@ -322,7 +322,8 @@ body.theme-dark .auth-tabs button.active {
 
 <!-- ========== ECRÃ DE REGISTO / ENTRADA ========== -->
 <div id="auth-screen">
-  <div style="display:flex;justify-content:flex-end;margin-bottom:4px">
+  <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+    <button type="button" class="btn-atualizar" onclick="iniciarComVersaoAtualizada()" title="Forçar actualização da aplicação" style="font-size:.85rem;min-height:36px;padding:6px 10px">Iniciar com versão actualizada</button>
     <button type="button" id="btn-tema-auth" onclick="alternarTema()" style="font-size:.85rem;min-height:36px;padding:6px 10px">Tema claro/escuro</button>
   </div>
   <h1>Justificação do ADE</h1>
@@ -455,6 +456,7 @@ body.theme-dark .auth-tabs button.active {
       <span id="user-display-escola" style="opacity:.8"></span>
     </div>
     <div class="user-bar-actions">
+      <button type="button" class="btn-atualizar" onclick="iniciarComVersaoAtualizada()" title="Forçar actualização da aplicação">Iniciar com versão actualizada</button>
       <button type="button" id="btn-tema" onclick="alternarTema()" title="Alternar tema claro/escuro">Tema claro/escuro</button>
       <button type="button" onclick="abrirEditarPerfil()">Editar perfil</button>
       <button type="button" onclick="sair()">Sair</button>
@@ -1090,6 +1092,34 @@ function previewAll() {
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+async function iniciarComVersaoAtualizada() {
+  const botoes = [...document.querySelectorAll('.btn-atualizar')];
+  botoes.forEach(botao => {
+    botao.disabled = true;
+    botao.textContent = 'A actualizar...';
+  });
+  try {
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      const registro = await navigator.serviceWorker.getRegistration();
+      if (registro) await registro.update();
+    }
+    if ('caches' in window) {
+      const chaves = await caches.keys();
+      await Promise.all(chaves.filter(chave => chave.startsWith('ade-')).map(chave => caches.delete(chave)));
+    }
+    const resposta = await fetch(location.href, { cache: 'reload' });
+    if (!resposta.ok) throw new Error(`A actualização devolveu HTTP ${resposta.status}`);
+    location.reload();
+  } catch (erro) {
+    console.error('Não foi possível actualizar a aplicação:', erro);
+    botoes.forEach(botao => {
+      botao.disabled = false;
+      botao.textContent = 'Iniciar com versão actualizada';
+    });
+    alert('Não foi possível actualizar agora. Verifique a ligação à internet e tente novamente.');
+  }
 }
 </script>
 </body>
