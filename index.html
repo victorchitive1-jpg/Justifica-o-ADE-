@@ -802,7 +802,8 @@ async function entrar(e) {
 
 function aplicarPerfil(u) {
   carregarDados(u.id, u);
-  F.dir = u.cargo + ' da Escola';
+  F.dir = (u.cargo || 'Director') + ' da Escola';
+  if (u.cargo) S.cargo = u.cargo;
 }
 
 function entrarNaApp(u) {
@@ -835,10 +836,10 @@ function tentarSessao() {
   }
 }
 
-const F={ano:'Ano',tr:'Tranche (1ª, 2ª ou única)',val:'Valor da tranche (MT)',escola:'Escola',dir:'Director/Directora da Escola',pres:'Presidente do Conselho da Escola',com:'Comissão de compras (separar com ;)',rec:'Comissão de recepção (separar com ;)',forn:'Três fornecedores (separar com ;)'};
+const F={ano:'Ano',tr:'Tranche (1ª, 2ª ou única)',val:'Valor da tranche (MT)',escola:'Escola',cod:'Código da escola',dir:'Director/Directora da Escola',pres:'Presidente do Conselho da Escola',com:'Comissão de compras (separar com ;)',rec:'Comissão de recepção (separar com ;)',forn:'Três fornecedores (separar com ;)',banco:'Banco (referência do cheque)',cheque:'Número do cheque',drec:'Data de recepção dos fundos (AAAA-MM-DD)'};
 const HL=['Bem','Qtd. pedida','Preço 1','Preço 2','Preço 3','Qtd. comprada'];
 const K={aut:'Autorização do SDEJT (n.º 5)',dp:'Pedido de cotações (n.º 30)',dab:'Abertura das cotações (n.º 32)',dent:'Entrega dos bens e factura',dpg:'Pagamento'};
-const EXEMPLO={ano:'2026',tr:'2ª',val:'20860',escola:'Escola Primária de Chitsongo',dir:'Laurinda Alberto Z. Langa',pres:'',com:'Celestino Gilberto Lucas Adinane; Victor Inora Chitive; Artimiza Alexandre Maússe',rec:'Laurinda Alberto Zavale Langa; Ramos Ibrahimo Amade; Rosa Haassane Haquimo',forn:'MJ Consultores e Serviços S.U. Limitada; M-Investimentos; Gilmafi Lda',aut:'2026-11-11',dp:'2026-11-11',dab:'2026-11-17',dent:'2026-11-26',dpg:'',ov:{},
+const EXEMPLO={ano:'2026',tr:'2ª',val:'20860',escola:'Escola Primária de Chitsongo',cod:'20564',dir:'Laurinda Alberto Z. Langa',pres:'Ramos Ibrahimo Amade',com:'Celestino Gilberto Lucas Adinane; Victor Inora Chitive; Artimiza Alexandre Maússe',rec:'Laurinda Alberto Zavale Langa; Ramos Ibrahimo Amade; Rosa Haassane Haquimo',forn:'MJ Consultores e Serviços S.U. Limitada; M-Investimentos; Gilmafi Lda',banco:'BIM',cheque:'',drec:'',aut:'2026-11-11',dp:'2026-11-11',dab:'2026-11-17',dent:'2026-11-25',dpg:'',ov:{},
 i:`Caixinha de giz branco,10,180,180,140,5
 Caixinha de giz colorido,2,200,200,180,0
 Resma de cartolina A4,1,500,690,650,1
@@ -851,12 +852,12 @@ Ancinhos plásticos,5,195,170,150,2
 Toner D203L,1,4000,3800,3500,1
 Pasta de processo de alunos,60,35,30,35,60
 Cópias,300,3,3,2.5,218,1`.split('\n').map(l=>{const a=l.split(',');return[a[0],...[1,2,3,4,5,6].map(k=>+a[k]||0),'']})};
-const blank=()=>({ano:String(new Date().getFullYear()),tr:'',val:'',escola:'',dir:'',pres:'',com:'',rec:'',forn:'',aut:'',dp:'',dab:'',dent:'',dpg:'',ov:{},i:[['',1,0,0,0,1,0,'']]});
+const blank=()=>({ano:String(new Date().getFullYear()),tr:'',val:'',escola:'',cod:'',dir:'',pres:'',com:'',rec:'',forn:'',banco:'',cheque:'',drec:'',aut:'',dp:'',dab:'',dent:'',dpg:'',ov:{},i:[['',1,0,0,0,1,0,'']]});
 let S=blank(),CUR=null;
 const keep=()=>{if(!CUR)return;try{localStorage.setItem('ade_data_'+CUR,JSON.stringify(S))}catch(e){}};
 function carregarDados(id,u){CUR=id;S=blank();let raw=null;try{raw=localStorage.getItem('ade_data_'+id);if(!raw&&localStorage.getItem('ade')){raw=localStorage.getItem('ade');localStorage.removeItem('ade')}}catch(e){}
  try{if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
- if(u){S.escola=u.escola;S.dir=u.nomeDir}keep()}
+ if(u){S.escola=u.escola;S.dir=u.nomeDir;S.cargo=u.cargo||'Director';S.provincia=u.provincia||'';S.sdejt=u.sdejt||'';S.zip=u.zip||''}keep()}
 function carregarExemplo(){if(!confirm('Substituir os dados actuais pelo exemplo (2.ª tranche 2026 da Escola Primária de Chitsongo)?'))return;S=Object.assign(blank(),JSON.parse(JSON.stringify(EXEMPLO)),{escola:S.escola,dir:S.dir});keep();draw()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const L=k=>S[k].split(';').map(x=>esc(x.trim())).filter(x=>x);
@@ -884,29 +885,149 @@ if(!(+S.val>0))o.push('Indique o valor da tranche.');else if(win()>=0){if(tot(wi
 if(win()<0)o.push('Preencha os preços dos três fornecedores para apurar o menor preço avaliado.');if(L('forn').length<3)o.push('São necessárias no mínimo três cotações.');return o}
 const tab=(h,r)=>`<table border="1" cellspacing="0" cellpadding="4" width="100%"><tr>${h.map(x=>'<th>'+x).join('')}</tr>${r.map(l=>'<tr>'+l.map(x=>'<td>'+x).join('')).join('')}</table>`;
 const sign=(t,a)=>`<p><b>${t}</b></p>`+a.map((n,i)=>`<p>${i+1}. ${n} ______________________</p>`).join('');
-const visto=()=>`<p>A Directora da Escola<br><br>______________________<br>${esc(S.dir)}</p>`;
-const pres=()=>`<p>O Presidente do Conselho da Escola<br><br>______________________<br>${esc(S.pres)}</p>`;
-const head=a=>`<p align="center">República de Moçambique<br>Província de Gaza<br>Governo do Distrito de Mandlakazi<br>Serviço Distrital de Educação, Juventude e Tecnologia<br>ZIP n° 8 de Chiguivitane<br><b>${esc(S.escola)}</b></p>`+(a?`<p><b>Assunto: ${a}</b></p>`:'');
+const visto=()=>{const cargo=S.cargo||'Director';const art=cargo==='Directora'?'A':'O';return `<p>${art} ${esc(cargo)} da Escola<br><br>______________________<br>${esc(S.dir)}</p>`};
+const pres=()=>`<p>O Presidente do Conselho da Escola<br><br>______________________<br>${esc(S.pres||'')}</p>`;
+const head=a=>{const prov=S.provincia||'Gaza';const dist=S.sdejt||'Mandlakazi';const zip=S.zip||'';return `<p align="center">República de Moçambique<br>Província de ${esc(prov)}<br>Serviço Distrital de Educação, Juventude e Tecnologia de ${esc(dist)}${zip?'<br>'+esc(zip):''}<br><b>${esc(S.escola)}</b></p>`+(a?`<p><b>Assunto: ${a}</b></p>`:'')};
 const ADE=()=>`ADE/${esc(S.ano)}, ${esc(S.tr)} tranche`;
-const cd=n=>`<p>Chitsongo, aos ${data(DT(n))}</p>`;
+const localNome=()=>{const e=S.escola||'';const m=e.match(/de\s+(.+)$/i);return m?m[1]:e||'__________'};
+const cd=n=>`<p>${esc(localNome())}, aos ${data(DT(n))}</p>`;
+const custoItem=r=>{const w=win();return w<0?0:(+r[5]||0)*(+r[2+w]||0)};
+const itensComprados=()=>S.i.filter(r=>r[5]>0&&r[0]);
 const cot=()=>tab(['N°','Descrição','Qtd.',...L('forn').flatMap(f=>[f+'<br>Preço unit.','Subtotal'])],[...S.i.map((r,n)=>[n+1,esc(r[0]),r[1],...[2,3,4].flatMap(c=>[mt(r[c]),mt(r[1]*r[c])])]),['<b>Subtotal com IVA incluso</b>','','',...[0,1,2].flatMap(j=>['','<b>'+mt(tot(j))+'</b>'])]]);
 const bal=c=>[0,1].map(p=>{const a=S.i.filter(r=>+!!r[6]==p&&r[5]>0);return head('Balancete de execução orçamental dos bens e serviços '+(p?'ao critério da escola (30%)':'elegíveis (70%)'))+tab(['Bens','Valor (em meticais)'],[...a.map(r=>[esc(r[0])+' ('+r[5]+')',mt(r[5]*r[c])]),['<b>Total</b>','<b>'+mt(a.reduce((s,r)=>s+r[5]*r[c],0))+'</b>']])+cd(19)+sign('A comissão de compras:',L('com'))+visto()+pres()});
 const G={
-1:()=>[head('')+`<p align="center"><br><br><b>PROCESSO DE CONTAS DE JUSTIFICAÇÃO DO ADE</b><br><br>${ADE()}<br><br>Valor da tranche: ${S.val?mt(+S.val):'__________ MT'}</p>`],
-2:()=>[head('Termo de abertura')+`<p>Aos ${data(DT(2))}, abre-se o processo de contas de justificação do ${ADE()}, no valor de ${S.val?mt(+S.val):'__________ MT'}, da ${esc(S.escola)}, que vai numerado e rubricado.</p>`+visto()+pres()],
-13:()=>[head('Termo de entrega de bens adquiridos')+`<p>No dia ${data(DT(13))}, a comissão de compras, representada por ${L('com').join(', ')}, procedeu à entrega à comissão de recepção, representada por ${L('rec').join(', ')}, dos seguintes bens adquiridos pelos fundos do ${ADE()}:</p>`+tab(['N°','Bem','Quantidade'],S.i.filter(r=>r[5]>0).map((r,n)=>[n+1,esc(r[0]),r[5]]))+sign('A comissão de compras:',L('com'))+sign('A comissão de recepção:',L('rec'))],
+1:()=>[`<p align="center" style="font-size:14pt;line-height:1.6"><b>REPÚBLICA DE MOÇAMBIQUE</b><br>PROVÍNCIA DE ${(S.provincia||'GAZA').toUpperCase()}<br>SERVIÇO DISTRITAL DE EDUCAÇÃO, JUVENTUDE E TECNOLOGIA DE ${(S.sdejt||'MANDLAKAZI').toUpperCase()}<br>${esc((S.zip||'').toUpperCase())}<br><b>${esc((S.escola||'').toUpperCase())}</b></p>
+<p align="center" style="margin-top:40px;font-size:16pt"><b>PROCESSO DE<br>PRESTAÇÃO DE CONTAS</b></p>
+<p align="center" style="font-size:14pt"><b>${ADE()}</b></p>
+<p align="center" style="margin-top:30px;font-size:13pt"><b>VALOR DA TRANCHE</b><br><b>${S.val?mt(+S.val):'__________ MT'}</b></p>
+<p align="center" style="margin-top:60px">${esc(localNome())}, ${esc(S.ano||'')}</p>`],
+2:()=>[head('Termo de abertura')+`<p>Contém o presente processo de prestação de contas (${ADE()}), folhas devidamente paginadas e rubricadas, cujo número de folhas consta do termo de encerramento.</p>
+<p><b>Valor: ${S.val?mt(+S.val):'__________ MT'}</b></p>`+pres()+visto()],
+4:()=>[head('Nota de envio')+`<p><b>De:</b> ${esc(S.escola)}<br><b>Ao:</b> Serviço Distrital de Educação, Juventude e Tecnologia de ${esc(S.sdejt||'__________')}</p>
+<p><b>NOTA DE ENVIO N.º ____/${esc(localNome().substring(0,15).toUpperCase())}/${esc(S.ano)}</b></p>
+<p>Tendo em vista a execução do ${ADE()}, no valor de <b>${S.val?mt(+S.val):'__________ MT'}</b>, a ${esc(S.escola)} submete a V. Excia os documentos do processo de justificação para os devidos efeitos.</p>`+cd(4)+visto()],
+5:()=>{
+  const eleg=S.i.filter(r=>!r[6]&&r[0]);
+  const crit=S.i.filter(r=>r[6]&&r[0]);
+  const numExt=['','Um','Dois','Três','Quatro','Cinco','Seis','Sete','Oito','Nove','Dez','Onze','Doze','Treze','Catorze','Quinze','Dezasseis','Dezassete','Dezoito','Dezanove','Vinte','Vinte e um','Vinte e dois','Vinte e três','Vinte e quatro','Vinte e cinco','Vinte e seis','Vinte e sete','Vinte e oito','Vinte e nove','Trinta','Trinta e um'];
+  const qExt=q=>{const n=+q;if(n===0.5)return 'Meio';if(n===1)return 'Uma';if(n===1.5)return 'Uma e meia';if(n===2)return 'Duas';if(n>0&&n<numExt.length)return numExt[n];return String(q)};
+  return [head('Informação proposta de execução do Fundo de '+ADE())+
+    `<p><b>Exma Senhora / Exmo Senhor Director(a) do SDEJT de ${esc(S.sdejt||'__________')}</b></p>
+<p>O Conselho da ${esc(S.escola)} vem rogar a V. Excia se digne autorizar a execução deste fundo para a aquisição dos seguintes bens e serviços, conforme a acta de planificação.</p>
+<p><b>Bens e serviços elegíveis (70%)</b></p>`+tab(['Número','Bens e serviços','Quantidades'],eleg.map((r,i)=>[numExt[i+1]||(i+1),esc(r[0]),qExt(r[1])]))+
+    `<p><b>Bens e serviços ao critério da escola (30%)</b></p>`+tab(['Número','Bens e serviços','Quantidades'],crit.length?crit.map((r,i)=>[numExt[i+1]||(i+1),esc(r[0]),qExt(r[1])]):[['—','(nenhum)','—']])+
+    `<p style="margin-top:16px">`+visto()+pres()+`<p>O/A Técnico/a do SDEJT que conferiu: ______________________<br>Data: ____/____/________</p>`];
+},
+10:()=>{
+  const itens=itensComprados();
+  const total=itens.reduce((s,r)=>s+custoItem(r),0);
+  const cod=(S.cod||'').replace(/\D/g,'').padStart(5,' ').slice(0,5).split('');
+  const valTranche=S.val?mt(+S.val):'__________';
+  const tr=esc(S.tr||'');
+  const is1=/1/.test(tr),is2=/2/.test(tr),isU=/únic|unic/i.test(tr);
+  return [`<table border="0" width="100%"><tr>
+<td width="28%" style="font-size:10pt"><b>REPÚBLICA DE MOÇAMBIQUE</b><br>MINISTÉRIO DA EDUCAÇÃO E DESENVOLVIMENTO HUMANO</td>
+<td width="44%" style="text-align:center;font-size:11pt"><b>Apoio Directo às Escolas (Ensino Primário)</b><br><b>Anexo 4: Mapa de registo de materiais e serviços adquiridos</b></td>
+<td width="28%" style="text-align:right;font-size:10pt">Distrito de<br>${esc(S.sdejt||'__________')}</td></tr></table>
+<table border="1" cellspacing="0" cellpadding="4" width="100%" style="margin:8px 0;font-size:10pt">
+<tr><th>Código</th><th>Designação da escola</th><th>Valor alocado</th><th>Gasto 1ª</th><th>Gasto 2ª</th><th>Tranche única</th></tr>
+<tr><td style="letter-spacing:.3em;text-align:center">${cod.map(d=>d||'_').join(' ')}</td><td>${esc(S.escola)}</td>
+<td style="text-align:right">${valTranche}</td><td style="text-align:right">${is1?valTranche:'—'}</td>
+<td style="text-align:right">${is2?valTranche:'—'}</td><td style="text-align:right">${isU?valTranche:'—'}</td></tr></table>
+<table border="1" cellspacing="0" cellpadding="4" width="100%" style="margin-bottom:10px;font-size:10pt">
+<tr><th>Tranche</th><th>Valor</th><th>Banco</th><th>N.º cheque</th><th>Data recepção fundos</th></tr>
+<tr><td>${tr||'____'}</td><td style="text-align:right">${valTranche}</td><td>${esc(S.banco||'')}</td><td>${esc(S.cheque||'')}</td>
+<td>${S.drec?data(S.drec):'____/____/________'}</td></tr></table>
+<p style="font-size:10pt">Liste os materiais e serviços adquiridos. Anexe os comprovativos numerados sequencialmente.</p>`+
+tab(['Ordem','Materiais e serviços adquiridos','Quantidade','Custo total'],
+  itens.map((r,n)=>[n+1,esc(r[0]),r[5],mt(custoItem(r))]).concat([['','<b>Valor total:</b>','',`<b>${mt(total)}</b>`]]))+
+`<table border="0" width="100%" style="margin-top:16px;font-size:10pt"><tr>
+<td width="33%"><b>Director da Escola</b><br><br>______________________<br>${esc(S.dir)}<br>Data: ____/____/________</td>
+<td width="33%"><b>Presidente do Conselho</b><br><br>______________________<br>${esc(S.pres||'')}<br>Data: ____/____/________</td>
+<td width="34%"><b>SDEJT — Verificado por</b><br><br>______________________<br>Data: ____/____/________<br><b>Folha ____ de ____</b></td></tr></table>`];
+},
+12:()=>{
+  const itens=itensComprados();
+  const elaborado=L('com')[0]||'______________________';
+  const dataRef=S.dent?data(S.dent):(S.drec?data(S.drec):'____/____/________');
+  const cab=`<table border="0" width="100%"><tr>
+<td width="28%" style="font-size:10pt"><b>REPÚBLICA DE MOÇAMBIQUE</b><br>MINISTÉRIO DA EDUCAÇÃO E DESENVOLVIMENTO HUMANO</td>
+<td width="44%" style="text-align:center;font-size:11pt"><b>Apoio Directo às Escolas</b><br><b>Anexo 7: Mapa de controlo de stocks</b></td>
+<td width="28%" style="text-align:right;font-size:10pt">Distrito de<br>${esc(S.sdejt||'__________')}</td></tr></table>
+<table border="1" cellspacing="0" cellpadding="4" width="100%" style="margin:8px 0;font-size:10pt">
+<tr><th>Código</th><th>Escola</th><th>Ano lectivo</th></tr>
+<tr><td style="text-align:center">${esc(S.cod||'_____')}</td><td>${esc(S.escola)}</td><td style="text-align:center">${esc(S.ano||'')}</td></tr></table>`;
+  const rod=(n,tot)=>`<p style="margin-top:14px;font-size:10pt"><b>Elaborado por:</b> ${elaborado} &nbsp; Data: ${dataRef}</p>
+<p style="font-size:10pt"><b>Verificado pelo Director da Escola</b><br>______________________ &nbsp; ${esc(S.dir)}<br>Data: ____/____/________ &nbsp; <b>Folha ${n} de ${tot}</b></p>`;
+  if(!itens.length) return [cab+tab(['Ord.','Designação','Inicial','Entradas','Saídas','Saldo','Data'],[[1,'','0','','','','']])+rod(1,1)];
+  return itens.map((r,n)=>{const q=+r[5]||0;return cab+tab(['Ord.','Designação','Inicial','Entradas','Saídas','Saldo','Data'],[[n+1,esc(r[0]),'0',String(q),'',String(q),dataRef]])+rod(n+1,itens.length)});
+},
+13:()=>[head('Nota de recepção do material')+`<p>Aos ${data(DT(13))}, a comissão de compras recebeu o material abaixo descrito, vindo do fornecedor <b>${W()||'__________'}</b>, adquirido pelo fundo ${ADE()}, o qual posteriormente foi entregue à comissão de recepção.</p>`+
+tab(['Ordem','Descrição do produto','Quant.'],itensComprados().map((r,n)=>[n+1,esc(r[0]),r[5]]))+
+`<p>Por ser verdade, abaixo assinam a comissão de compras e ${(S.cargo||'Director')==='Directora'?'a Directora':'o Director'} da escola:</p>`+
+sign('Comissão de compras:',L('com'))+visto()],
 19:()=>[...bal(2+win()),head('Resumo do balancete')+tab(['Descrição','Valor'],[['Valor da tranche',mt(+S.val)],['Total executado (70% + 30%)',mt(ex())],['<b>Saldo a devolver (n.º 16)</b>','<b>'+mt(+S.val-ex())+'</b>']])+cd(19)+sign('A comissão de compras:',L('com'))+visto()+pres()],
-26:()=>[[26,'do Cadastro Único'],[28,'da Certidão de Quitação passada pela Autoridade Tributária'],[29,'da Certidão de Quitação passada pelo INSS']].map(([n,t])=>head('Solicitação de apresentação '+t)+`<p>A ${esc(S.escola)} solicita ao concorrente <b>${W()}</b> a apresentação ${t}, no âmbito do ${ADE()}.</p><p>Averbado pelo fornecedor: ______________________ (carimbo)</p>`+cd(n)+sign('A comissão de compras:',L('com'))+visto()),
+20:()=>[head('Acta de reunião de planificação de ADE — '+esc(S.tr)+' Tranche/'+esc(S.ano))+
+`<p>Aos ${data(S.aut||DT(20)||'')}, realizou-se a reunião de planificação do ${ADE()}, com a participação da Direcção da escola e membros do Conselho da Escola. A reunião foi presidida por <b>${esc(S.pres||'__________')}</b>.</p>
+<p><b>Pontos de agenda:</b> divulgação da disponibilidade do ADE; planificação da ${esc(S.tr)} tranche; criação das comissões de gestão; diversos.</p>
+<p>Foi planificado o valor de <b>${S.val?mt(+S.val):'__________ MT'}</b> e elaborada a lista de bens e serviços a adquirir.</p>
+<p><b>Comissão de compras:</b> ${L('com').join('; ')||'__________'}</p>
+<p><b>Comissão de recepção:</b> ${L('rec').join('; ')||'__________'}</p>
+<p>Nada mais havendo a tratar, foi encerrada a reunião, da qual se lavrou a presente acta.</p>`+
+pres()+`<p>A secretaria: ______________________</p>`+visto()],
+23:()=>[head('Formalização das comissões de gestão do fundo de apoio directo às escolas ('+ADE()+')')+
+`<p>De acordo com as normas de gestão do fundo de ADE, reflectidas no Manual de Procedimentos, foram criadas as seguintes comissões de gestão:</p>
+<p><b>Comissão de compras</b></p>`+L('com').map((n,i)=>`<p>${i+1}. ${n}</p>`).join('')+
+`<p><b>Comissão de recepção</b></p>`+L('rec').map((n,i)=>`<p>${i+1}. ${n}</p>`).join('')+
+cd(23)+visto()+pres()],
+24:()=>[head('Solicitação de Autorização para o Lançamento do Concurso')+
+`<p>A comissão de compras (${L('com').join(', ')||'__________'}), nomeada formalmente ${(S.cargo||'Director')==='Directora'?'pela Directora':'pelo Director'} da escola, sob proposta do Conselho, vem por meio deste submeter o pedido de autorização de lançamento de concurso público para fornecimento de bens e serviços no âmbito de ${ADE()}.</p>
+<p>Pede deferimento.</p>`+cd(24)+sign('A comissão de compras:',L('com'))],
+25:()=>[head('Solicitação de autorização para a instauração do processo de contratação ao fornecedor '+(W()||'__________'))+
+`<p>A comissão de compras (${L('com').join(', ')||'__________'}), nomeada formalmente ${(S.cargo||'Director')==='Directora'?'pela Directora':'pelo Director'} da escola, sob proposta do Conselho, vem por meio deste submeter o pedido de autorização para a <b>instauração do processo de contratação</b> para fornecimento de bens e serviços no âmbito de ${ADE()}.</p>
+<p>Pede deferimento.</p>`+cd(25)+sign('A comissão de compras:',L('com'))],
+26:()=>[[26,'do Cadastro Único'],[28,'da Certidão de Quitação passada pela Autoridade Tributária'],[29,'da Certidão de Quitação passada pelo INSS']].map(([n,t])=>
+  head('Solicitação de apresentação '+t)+
+  `<p>A direcção da ${esc(S.escola)} vem por meio deste submeter o pedido de apresentação ${t} ao fornecedor <b>${W()||'__________'}</b>, para fins de celebração de contrato, visando o fornecimento de bens e serviços no âmbito de ${ADE()}.</p>
+<p>Pede deferimento.</p>`+cd(n)+sign('A comissão de compras:',L('com'))+visto()),
 30:()=>L('forn').map(f=>head('Pedido de cotações (convite público), '+ADE())+`<p><b>Entidade contratante:</b> ${esc(S.escola)}<br><b>Modalidade de contratação:</b> Concurso por Cotações<br><b>Objecto:</b> fornecimento de bens</p><p>Segundo o artigo 93 do Regulamento aprovado pelo Decreto 79/2022, de 30 de Dezembro, a escola pede ao concorrente <b>${f}</b> cotações dos bens abaixo. As cotações devem ser entregues na escola, sala 1, até ${data(S.dab)}, às 09:30, e serão abertas no mesmo dia e local, às 10:00. Devem ser apresentadas no prazo de cinco (5) dias a contar da recepção deste convite, num envelope selado com a indicação completa do concorrente e do objecto. O contrato será regido pelo Decreto 79/2022, de 30 de Dezembro, e o preço final não será sujeito a qualquer ajustamento durante a execução do contrato.</p>`+tab(['N°','Designação e especificações técnicas','Quantidade'],S.i.map((r,n)=>[n+1,esc(r[0])+(r[7]?' – '+esc(r[7]):''),r[1]]))+cd(30)+sign('A comissão de compras:',L('com'))+visto()+`<p><b>Confirmação da recepção do convite</b><br>Nome: ______________________<br>Endereço: ______________________<br>Contacto: ______________________</p>`),
 32:()=>[head('Acta de abertura dos envelopes das cotações e relatório de avaliação das propostas')+`<p>Aos ${data(DT(32))}, a comissão de compras, representada por ${L('com').join(', ')}, reuniu-se na sala n° 1 para abrir e analisar as cotações dos concorrentes ${L('forn').join(', ')}.</p><p>Nenhum concorrente foi desclassificado e todos os preços constam da tabela comparativa abaixo. Classificação pelo menor preço avaliado: ${L('forn').map((f,j)=>[f,tot(j)]).sort((a,b)=>a[1]-b[1]).map((x,i)=>(i+1)+'.º '+x[0]+' ('+mt(x[1])+')').join('; ')}.</p><p>Nos termos do artigo 94 do Decreto 79/2022, de 30 de Dezembro, recomenda-se a adjudicação ao concorrente <b>${W()}</b>, pelo preço de <b>${V()}</b>, com IVA incluso, por apresentar o menor preço avaliado e boa qualidade de material.</p>`+cot()+sign('A comissão de compras:',L('com'))+sign('Os concorrentes (assinam e carimbam, mesmo os desclassificados):',L('forn'))+visto()],
 33:()=>[head('Recomendação de adjudicação')+`<p>De acordo com o relatório de avaliação, à luz do artigo 62 do Regulamento aprovado pelo Decreto 79/2022, de 30 de Dezembro, a comissão de compras (júri) concluiu que a melhor proposta foi do concorrente <b>${W()}</b>, pelo preço de <b>${V()}</b>, IVA incluso, pelo que, a V. Excia melhor decidirá.</p>`+cd(33)+sign('A comissão de compras:',L('com'))+`<p>Autorizo: ______________________<br>${esc(S.dir)}</p>`],
-34:()=>[head('Nota de submissão da acta de abertura das cotações ao Conselho da Escola')+`<p>A comissão de compras submete ao Conselho da Escola, para apreciação, a acta de abertura dos envelopes das cotações de ${data(DT(32))}, que recomenda a adjudicação a <b>${W()}</b>, pelo preço de <b>${V()}</b>, com IVA incluso.</p>`+cd(34)+sign('A comissão de compras:',L('com'))+pres()+`<p>Tomada de conhecimento do Conselho da Escola (assinatura): ______________________</p>`],
+34:()=>[head('Nota de submissão da abertura de envelopes e análise das cotações')+`<p>A Comissão de compras serve-se desta nota para comunicar ao Conselho da Escola as deliberações atinentes ao pedido de cotações. Depois de reunir no dia ${data(DT(32))}, na secretaria da escola, a comissão de compras, representada por ${L('com').join(', ')}, comparou as cotações dos fornecedores <b>${L('forn').join(', ')}</b>. Foi apurado o concorrente <b>${W()||'__________'}</b>, em virtude de apresentar o menor preço e boa qualidade de material. A tabela comprovante da análise comparativa consta em anexo.</p>`+cd(34)+sign('Comissão de compras:',L('com'))+`<p><b>Visto do Presidente do Conselho da Escola</b><br><br>______________________<br>${esc(S.pres||'')}</p>`],
 35:()=>L('forn').map((f,j)=>head('Comunicação de adjudicação')+`<p>Comunica-se ao concorrente <b>${f}</b> que o objecto do concurso foi adjudicado ao concorrente <b>${W()}</b>, pelo valor de <b>${V()}</b>, com o IVA incluso, porque este concorrente apresentou o menor preço avaliado.</p>`+cd(35)+sign('A comissão de compras:',L('com'))+visto()+`<p>Recebido pelo concorrente (assinatura e carimbo): ______________________</p>`),
-36:()=>[head('Anúncio de adjudicação')+`<p>Anuncia-se que o objecto do concurso foi adjudicado ao concorrente <b>${W()}</b>, pelo valor de <b>${V()}</b>, com o IVA incluso.</p>`+cd(36)+sign('A comissão de compras:',L('com'))+sign('Os concorrentes (assinam e carimbam):',L('forn'))+visto()],
-37:()=>[head('Convocatória para a assinatura do contrato')+`<p>Convoca-se o fornecedor <b>${W()}</b> para a assinatura do contrato de fornecimento de bens, no valor de <b>${V()}</b>, devendo comparecer à escola no prazo máximo de ____ dias a contar da recepção desta convocatória.</p>`+cd(37)+visto()],
+36:()=>[head('Anúncio de Adjudicação')+`<p>Anuncia-se que o objecto do concurso foi adjudicado ao concorrente <b>${W()}</b>, pelo valor de <b>${V()}</b>, com o IVA incluso.</p>`+cd(36)+sign('Comissão de compras:',L('com'))+visto()+sign('Os concorrentes:',L('forn'))],
+37:()=>[head('Convocatória para celebração de contrato')+`<p>A Direcção da ${esc(S.escola)} convoca o estabelecimento comercial <b>${W()||'__________'}</b> para a celebração de contrato no âmbito de ${ADE()}, em virtude de apresentar bons preços e qualidade de produtos, num prazo de cinco dias contados a partir da presente data.</p>`+cd(37)+visto()],
+38:()=>[head('Contrato de fornecimento de bens')+
+`<p><b>1. Entidade contratante:</b> ${esc(S.escola)}, representada por ${esc(S.dir)} (${esc(S.cargo||'Director')} da Escola).</p>
+<p><b>2. Contratada:</b> ${W()||'__________'}</p>
+<p><b>3. Objecto:</b> fornecimento de bens no âmbito de ${ADE()}.</p>
+<p><b>4. Preço:</b> ${V()||'__________'}, IVA incluso.</p>
+<p><b>5. Prazo de execução:</b> 15 dias após a assinatura do contrato.</p>
+<p><b>6. Local de entrega:</b> ${esc(S.escola)}.</p>
+<p><b>7. Forma de pagamento:</b> contra a conclusão da entrega, no prazo de 30 dias. O preço inclui IVA e demais encargos.</p>
+<p><b>8. Cabimento orçamental:</b> Fundo ADE.</p>
+<p><b>9. Recepção:</b> o contrato considera-se cumprido após entrega total e aceitação pela entidade contratante.</p>
+<p><b>10. Foro:</b> Tribunal Administrativo.</p>
+<p>O presente contrato é assinado em três exemplares de igual teor.</p>`+
+cd(38)+`<p><b>ENTIDADE CONTRATANTE</b><br><br>______________________<br>${esc(S.dir)}</p>
+<p><b>ENTIDADE CONTRATADA</b><br><br>______________________<br>${W()||'__________'}</p>`],
 39:()=>[head('Pedido de autorização do pagamento das despesas')+`<p>A comissão de compras solicita a V. Excia a autorização do pagamento da factura n.º ______ do fornecedor <b>${W()}</b>, no valor de <b>${V()}</b>, referente ao fornecimento de bens do ${ADE()}, de preferência por transferência bancária e no prazo de 30 dias após a entrega da factura (artigo 122 do Decreto 79/2022).</p>`+cd(39)+sign('A comissão de compras:',L('com'))+`<p>Autorizo: ______________________<br>${esc(S.dir)}</p>`],
-41:()=>[head('Termo de recepção dos bens')+`<p>Nos termos do artigo 131 do Decreto 79/2022, de 30 de Dezembro, no dia ${data(DT(41))} a comissão de compras recebeu do fornecedor <b>${W()}</b>, no local de entrega, os bens abaixo:</p>`+tab(['N°','Bem','Quantidade'],S.i.filter(r=>r[5]>0).map((r,n)=>[n+1,esc(r[0]),r[5]]))+sign('A comissão de compras:',L('com'))+`<p>O fornecedor: ______________________</p>`],
-53:()=>[head('Termo de encerramento')+`<p>Aos ${data(DT(53))}, encerra-se o processo de contas de justificação do ${ADE()}, que contém ______ páginas, todas numeradas e rubricadas.</p>`+visto()+pres()]};
+41:()=>[head('Termo de recepção dos bens')+`<p>Nos termos do artigo 131 do Decreto 79/2022, de 30 de Dezembro, no dia ${data(DT(41))} a comissão de compras recebeu do fornecedor <b>${W()}</b>, no local de entrega, os bens abaixo:</p>`+tab(['N°','Bem','Quantidade'],itensComprados().map((r,n)=>[n+1,esc(r[0]),r[5]]))+sign('A comissão de compras:',L('com'))+`<p>O fornecedor: ______________________</p>`],
+42:()=>[head('Solicitação de factura')+`<p>A direcção da ${esc(S.escola)} vem por meio deste solicitar factura ao fornecedor <b>${W()||'__________'}</b>, para fins de justificação do ${ADE()}, devendo o fornecedor enviar por meio de uma nota de envio acompanhada de recibo e guia de remessa.</p>
+<p>Pede deferimento.</p>`+cd(42)+sign('A comissão de compras:',L('com'))+visto()],
+51:()=>[head('Relatório Geral do Processo de ADE, '+esc(S.tr)+' Tranche/'+esc(S.ano))+
+`<p><b>1. Etapas do processo</b></p>
+<p><b>1.1.</b> Reunião de divulgação — necessidades por área.</p>
+<p><b>1.2.</b> Reunião com o Conselho da Escola — planificação e eleição das comissões.</p>
+<p><b>1.3.</b> Pedidos de cotações aos fornecedores: <b>${L('forn').join(', ')}</b>.</p>
+<p><b>1.4.</b> Apuramento — venceu <b>${W()||'__________'}</b>, pelo preço de <b>${V()||'__________'}</b>.</p>
+<p><b>1.5.</b> Cadastro Único e certidões de quitação (AT e INSS).</p>
+<p><b>1.6.</b> Contrato de fornecimento, devidamente autorizado.</p>
+<p><b>1.7.</b> Pagamento, recepção dos bens e justificação.</p>
+<p><b>2. Valor da tranche:</b> ${S.val?mt(+S.val):'__________'} &nbsp;|&nbsp; <b>Executado:</b> ${mt(ex())} &nbsp;|&nbsp; <b>Saldo:</b> ${mt((+S.val||0)-ex())}</p>`+
+sign('A comissão de compras:',L('com'))+visto()+pres()],
+53:()=>[head('Termo de encerramento')+`<p>O presente processo contém ______ páginas de todos os documentos comprovativos da execução do fundo de ${ADE()}, que a escola foi atribuída, devidamente assinadas e autenticadas com o carimbo em uso nesta instituição.</p>`+visto()]
+};;
 function save(n,c){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c]));a.download=n;a.click()}
 const wrap=p=>'\ufeff<html><head><meta charset="utf-8"><style>body{font-family:"Times New Roman";font-size:12pt;margin:24px;line-height:1.4;color:#000}table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:4px 6px;vertical-align:top}h1,h2,h3{text-align:center}@media print{body{margin:12mm}.no-print{display:none!important}}</style></head><body>'+p.join('<br clear="all" style="page-break-before:always">')+'</body></html>';
 const need=n=>n>=19&&n!=13&&n!=53&&n!=26&&n!=30&&n!=1&&n!=2||n==26;
