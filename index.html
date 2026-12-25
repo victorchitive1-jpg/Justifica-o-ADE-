@@ -506,8 +506,10 @@ body.theme-dark .auth-tabs button.active {
     <p>Guarde os dados preenchidos num ficheiro JSON ou carregue uma cópia anterior.</p>
     <button class="primary" onclick="save('dados_ADE.json',JSON.stringify(S))">Guardar dados</button>
     <label style="margin-top:16px">Abrir dados guardados
-      <input type="file" accept=".json" onchange="this.files[0].text().then(x=>{S=Object.assign(S,JSON.parse(x));draw()})">
+      <input type="file" accept=".json" onchange="this.files[0].text().then(x=>{S=Object.assign(S,JSON.parse(x));keep();draw()})">
     </label>
+    <p style="margin-top:16px">Para ver como o sistema funciona, carregue um processo de exemplo.</p>
+    <button type="button" onclick="carregarExemplo()">Carregar exemplo</button>
   </section>
 </div>
 
@@ -605,6 +607,25 @@ body.theme-dark .auth-tabs button.active {
 
 <script>
 /* ========== Autenticação / Registo ========== */
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+async function hashPin(pin, salt) {
+  const sub = window.crypto && crypto.subtle;
+  if (sub) {
+    const enc = new TextEncoder();
+    const k = await sub.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const b = await sub.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 150000 }, k, 256);
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  let h = 0x811c9dc5; const t = salt + pin;
+  for (let n = 0; n < 5000; n++) for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return 'f' + (h >>> 0).toString(16);
+}
+async function selarPin(pin) { const salt = novoId(); return { salt, pinHash: await hashPin(pin, salt) }; }
+async function pinOk(u, pin) {
+  if (u.pinHash) return (await hashPin(pin, u.salt)) === u.pinHash;
+  if (u.pin !== undefined && u.pin === pin) { Object.assign(u, await selarPin(pin)); delete u.pin; return true; }
+  return false;
+}
 const AUTH_KEY = 'ade_users';
 const SESSION_KEY = 'ade_session';
 
@@ -621,6 +642,12 @@ function setSession(s) {
   if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
   else localStorage.removeItem(SESSION_KEY);
 }
+
+(function migrarUtilizadores() {
+  const us = getUsers(); let ch = false;
+  for (const k in us) if (!us[k].id) { us[k].id = k; ch = true; }
+  if (ch) saveUsers(us);
+})();
 
 function showAuth(mode) {
   document.getElementById('form-registo').style.display = mode === 'registo' ? 'block' : 'none';
@@ -655,7 +682,7 @@ function montarNomeEscola(tipo, nome) {
   return 'Escola ' + tipo + ' de ' + nome.trim();
 }
 
-function registar(e) {
+async function registar(e) {
   e.preventDefault();
   clearAuthError();
 
@@ -718,7 +745,8 @@ function registar(e) {
     nomeDir,
     provincia,
     zip,
-    pin
+    id: novoId(),
+    ...(await selarPin(pin))
   };
   saveUsers(users);
 
@@ -753,7 +781,7 @@ function continuarAposBoasVindas() {
   else document.getElementById('auth-screen').style.display = 'block';
 }
 
-function entrar(e) {
+async function entrar(e) {
   e.preventDefault();
   clearAuthError();
   const nome = document.getElementById('login-nome').value.trim();
@@ -761,10 +789,11 @@ function entrar(e) {
   const users = getUsers();
   const key = nome.toLowerCase();
   const u = users[key];
-  if (!u || u.pin !== pin) {
+  if (!u || !(await pinOk(u, pin))) {
     showAuthError('Nome ou senha incorretos.');
     return false;
   }
+  saveUsers(users);
   aplicarPerfil(u);
   setSession({ nome: key });
   entrarNaApp(u);
@@ -772,16 +801,8 @@ function entrar(e) {
 }
 
 function aplicarPerfil(u) {
-  // Atualiza S (dados ADE) com escola e diretor do perfil, se ainda não preenchidos ou para sincronizar
-  if (typeof S !== 'undefined') {
-    S.escola = u.escola;
-    S.dir = u.nomeDir;
-    // Atualiza o rótulo do campo diretor conforme cargo
-    if (typeof F !== 'undefined') {
-      F.dir = u.cargo + ' da Escola';
-    }
-    try { localStorage.ade = JSON.stringify(S); } catch(e) {}
-  }
+  carregarDados(u.id, u);
+  F.dir = u.cargo + ' da Escola';
 }
 
 function entrarNaApp(u) {
@@ -794,6 +815,7 @@ function entrarNaApp(u) {
 
 function sair() {
   setSession(null);
+  CUR = null; S = blank();
   document.getElementById('app-screen').style.display = 'none';
   const w = document.getElementById('welcome-screen');
   if (w) w.style.display = 'none';
@@ -816,7 +838,7 @@ function tentarSessao() {
 const F={ano:'Ano',tr:'Tranche (1ª, 2ª ou única)',val:'Valor da tranche (MT)',escola:'Escola',dir:'Director/Directora da Escola',pres:'Presidente do Conselho da Escola',com:'Comissão de compras (separar com ;)',rec:'Comissão de recepção (separar com ;)',forn:'Três fornecedores (separar com ;)'};
 const HL=['Bem','Qtd. pedida','Preço 1','Preço 2','Preço 3','Qtd. comprada'];
 const K={aut:'Autorização do SDEJT (n.º 5)',dp:'Pedido de cotações (n.º 30)',dab:'Abertura das cotações (n.º 32)',dent:'Entrega dos bens e factura',dpg:'Pagamento'};
-let S={ano:'2026',tr:'2ª',val:'20860',escola:'Escola Primária de Chitsongo',dir:'Laurinda Alberto Z. Langa',pres:'',com:'Celestino Gilberto Lucas Adinane; Victor Inora Chitive; Artimiza Alexandre Maússe',rec:'Laurinda Alberto Zavale Langa; Ramos Ibrahimo Amade; Rosa Haassane Haquimo',forn:'MJ Consultores e Serviços S.U. Limitada; M-Investimentos; Gilmafi Lda',aut:'2026-11-11',dp:'2026-11-11',dab:'2026-11-17',dent:'2026-11-26',dpg:'',ov:{},
+const EXEMPLO={ano:'2026',tr:'2ª',val:'20860',escola:'Escola Primária de Chitsongo',dir:'Laurinda Alberto Z. Langa',pres:'',com:'Celestino Gilberto Lucas Adinane; Victor Inora Chitive; Artimiza Alexandre Maússe',rec:'Laurinda Alberto Zavale Langa; Ramos Ibrahimo Amade; Rosa Haassane Haquimo',forn:'MJ Consultores e Serviços S.U. Limitada; M-Investimentos; Gilmafi Lda',aut:'2026-11-11',dp:'2026-11-11',dab:'2026-11-17',dent:'2026-11-26',dpg:'',ov:{},
 i:`Caixinha de giz branco,10,180,180,140,5
 Caixinha de giz colorido,2,200,200,180,0
 Resma de cartolina A4,1,500,690,650,1
@@ -829,15 +851,20 @@ Ancinhos plásticos,5,195,170,150,2
 Toner D203L,1,4000,3800,3500,1
 Pasta de processo de alunos,60,35,30,35,60
 Cópias,300,3,3,2.5,218,1`.split('\n').map(l=>{const a=l.split(',');return[a[0],...[1,2,3,4,5,6].map(k=>+a[k]||0),'']})};
-try{S=Object.assign(S,JSON.parse(localStorage.ade))}catch(e){}
-const keep=()=>{try{localStorage.ade=JSON.stringify(S)}catch(e){}};
+const blank=()=>({ano:String(new Date().getFullYear()),tr:'',val:'',escola:'',dir:'',pres:'',com:'',rec:'',forn:'',aut:'',dp:'',dab:'',dent:'',dpg:'',ov:{},i:[['',1,0,0,0,1,0,'']]});
+let S=blank(),CUR=null;
+const keep=()=>{if(!CUR)return;try{localStorage.setItem('ade_data_'+CUR,JSON.stringify(S))}catch(e){}};
+function carregarDados(id,u){CUR=id;S=blank();let raw=null;try{raw=localStorage.getItem('ade_data_'+id);if(!raw&&localStorage.getItem('ade')){raw=localStorage.getItem('ade');localStorage.removeItem('ade')}}catch(e){}
+ try{if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
+ if(u){S.escola=u.escola;S.dir=u.nomeDir}keep()}
+function carregarExemplo(){if(!confirm('Substituir os dados actuais pelo exemplo (2.ª tranche 2026 da Escola Primária de Chitsongo)?'))return;S=Object.assign(blank(),JSON.parse(JSON.stringify(EXEMPLO)),{escola:S.escola,dir:S.dir});keep();draw()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const L=k=>S[k].split(';').map(x=>esc(x.trim())).filter(x=>x);
 const mt=n=>n.toLocaleString('pt-PT',{minimumFractionDigits:2,useGrouping:'always'})+' MT';
 const data=d=>d?new Date(d+'T12:00').toLocaleDateString('pt-PT',{day:'numeric',month:'long',year:'numeric'}):'____ de ________ de ____';
 const add3=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 const tot=j=>S.i.reduce((s,r)=>s+r[1]*r[2+j],0);
-function win(){let b=-1;L('forn').slice(0,3).forEach((_,j)=>{if(S.i.every(r=>r[2+j]>0)&&(b<0||tot(j)<tot(b)))b=j});return b}
+function win(){let b=-1;if(L('forn').length<3||!S.i.some(r=>r[1]>0))return -1;L('forn').slice(0,3).forEach((_,j)=>{if(S.i.every(r=>r[2+j]>0)&&(b<0||tot(j)<tot(b)))b=j});return b}
 const W=()=>L('forn')[win()],V=()=>mt(tot(win()));
 const pg=()=>S.dpg||S.dent;
 const ex=()=>win()<0?0:S.i.reduce((s,r)=>s+r[5]*r[2+win()],0);
@@ -970,7 +997,7 @@ function abrirEditarPerfil() {
 function fecharEditarPerfil() {
   document.getElementById('modal-perfil').style.display = 'none';
 }
-function guardarPerfil(e) {
+async function guardarPerfil(e) {
   e.preventDefault();
   const sess = getSession();
   if (!sess) return false;
@@ -1020,9 +1047,9 @@ function guardarPerfil(e) {
     cargo,
     nomeDir,
     provincia,
-    zip,
-    pin: pinNovo || u.pin
+    zip
   };
+  if (pinNovo) { Object.assign(atualizado, await selarPin(pinNovo)); delete atualizado.pin; }
 
   if (newKey !== oldKey) {
     delete users[oldKey];
