@@ -949,19 +949,47 @@ tab(['Ordem','Materiais e serviços adquiridos','Quantidade','Custo total'],
 12:()=>{
   const itens=itensComprados();
   const elaborado=L('com')[0]||'______________________';
-  const dataRef=S.dent?data(S.dent):(S.drec?data(S.drec):'____/____/________');
-  const cab=`<table border="0" width="100%"><tr>
-<td width="28%" style="font-size:10pt"><b>REPÚBLICA DE MOÇAMBIQUE</b><br>MINISTÉRIO DA EDUCAÇÃO E DESENVOLVIMENTO HUMANO</td>
-<td width="44%" style="text-align:center;font-size:11pt"><b>Apoio Directo às Escolas</b><br><b>Anexo 7: Mapa de controlo de stocks</b></td>
-<td width="28%" style="text-align:right;font-size:10pt">Distrito de<br>${esc(S.sdejt||'__________')}</td></tr></table>
-<table border="1" cellspacing="0" cellpadding="4" width="100%" style="margin:8px 0;font-size:10pt">
-<tr><th>Código</th><th>Escola</th><th>Ano lectivo</th></tr>
-<tr><td style="text-align:center">${esc(S.cod||'_____')}</td><td>${esc(S.escola)}</td><td style="text-align:center">${esc(S.ano||'')}</td></tr></table>`;
-  const rod=(n,tot)=>`<p style="margin-top:14px;font-size:10pt"><b>Elaborado por:</b> ${elaborado} &nbsp; Data: ${dataRef}</p>
-<p style="font-size:10pt"><b>Verificado pelo Director da Escola</b><br>______________________ &nbsp; ${esc(S.dir)}<br>Data: ____/____/________ &nbsp; <b>Folha ${n} de ${tot}</b></p>`;
-  if(!itens.length) return [cab+tab(['Ord.','Designação','Inicial','Entradas','Saídas','Saldo','Data'],[[1,'','0','','','','']])+rod(1,1)];
-  return itens.map((r,n)=>{const q=+r[5]||0;return cab+tab(['Ord.','Designação','Inicial','Entradas','Saídas','Saldo','Data'],[[n+1,esc(r[0]),'0',String(q),'',String(q),dataRef]])+rod(n+1,itens.length)});
+  let dataRef='____.__.________';
+  if(S.dent){const d=new Date(S.dent+'T12:00');dataRef=String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear()}
+  const totalPag=Math.max(itens.length,1);
+  function pagina(r,n,tot){
+    const q=r?(+r[5]||0):0;
+    const nome=r?esc(r[0]):'';
+    const linhas=[[String(n),nome,'0',String(q),'',String(q),dataRef]];
+    for(let k=0;k<14;k++) linhas.push(['','','','','','','']);
+    let rows='';
+    for(let i=0;i<linhas.length;i++){
+      const l=linhas[i];
+      rows+='<tr>';
+      for(let j=0;j<l.length;j++){
+        const align=(j===0||j>=2)?' text-align:center;':'';
+        rows+='<td style="height:22px;'+align+'">'+l[j]+'</td>';
+      }
+      rows+='</tr>';
+    }
+    return '<table border="0" cellspacing="0" cellpadding="3" width="100%" style="margin-bottom:6px"><tr>'
+      +'<td width="30%" style="vertical-align:top;font-size:10pt;border:none"><b>REPÚBLICA DE MOÇAMBIQUE</b><br>MINISTÉRIO DA EDUCAÇÃO E<br>DESENVOLVIMENTO HUMANO</td>'
+      +'<td width="40%" style="vertical-align:top;text-align:center;font-size:11pt;border:none"><b>Apoio Directo às Escolas (Ensino Primário)</b><br><b>Anexo 7: Mapa de controlo de stocks</b></td>'
+      +'<td width="30%" style="vertical-align:top;text-align:right;font-size:10pt;border:none">Distrito de<br>'+esc(S.sdejt||'__________')+'</td>'
+      +'</tr></table>'
+      +'<table border="1" cellspacing="0" cellpadding="4" width="100%" style="margin-bottom:8px;font-size:10pt">'
+      +'<tr><th style="width:18%">Identificação da Escola — Código</th><th style="width:52%">Designação da escola</th><th style="width:15%">Ano lectivo</th></tr>'
+      +'<tr><td style="text-align:center;letter-spacing:.2em">'+esc(S.cod||'_____')+'</td><td>'+esc(S.escola)+'</td><td style="text-align:center">'+esc(S.ano||'')+'</td></tr></table>'
+      +'<p style="font-size:10pt;margin:6px 0 10px">O Manual de Procedimentos do ADE recomenda um controlo rigoroso sobre a existência dos materiais adquiridos no âmbito do ADE, através do registo dos materiais existentes, adquiridos e distribuídos.</p>'
+      +'<p style="font-size:10pt;margin:0 0 8px">O presente mapa é um exemplo de um mapa simples de controlo de stock que, se devidamente preenchido e actualizado, permite um controlo sobre os materiais existentes e distribuídos.</p>'
+      +'<table border="1" cellspacing="0" cellpadding="5" width="100%" style="font-size:11pt">'
+      +'<tr><th style="width:8%">Ord</th><th style="width:32%">Designação do material</th><th style="width:10%">Inicial</th><th style="width:12%">Entradas</th><th style="width:12%">Saídas</th><th style="width:12%">Saldo</th><th style="width:14%">Data</th></tr>'
+      +rows
+      +'</table>'
+      +'<table border="0" cellspacing="0" cellpadding="4" width="100%" style="margin-top:18px;font-size:10pt"><tr>'
+      +'<td width="50%" style="border:none;vertical-align:top"><b>Elaborado por:</b><br>'+elaborado+'<br><br>Data: '+dataRef+'</td>'
+      +'<td width="50%" style="border:none;vertical-align:top"><b>Verificado pelo Director da Escola</b><br><br>______________________________<br>'+esc(S.dir)+'<br><br>Data: ____.__.________</td>'
+      +'</tr><tr><td colspan="2" style="border:none;padding-top:12px"><b>Folha número:</b> '+n+' &nbsp; de &nbsp; '+tot+'</td></tr></table>';
+  }
+  if(!itens.length) return [pagina(null,1,1)];
+  return itens.map(function(r,i){return pagina(r,i+1,totalPag)});
 },
+
 13:()=>[head('Nota de recepção do material')+`<p>Aos ${data(DT(13))}, a comissão de compras recebeu o material abaixo descrito, vindo do fornecedor <b>${W()||'__________'}</b>, adquirido pelo fundo ${ADE()}, o qual posteriormente foi entregue à comissão de recepção.</p>`+
 tab(['Ordem','Descrição do produto','Quant.'],itensComprados().map((r,n)=>[n+1,esc(r[0]),r[5]]))+
 `<p>Por ser verdade, abaixo assinam a comissão de compras e ${(S.cargo||'Director')==='Directora'?'a Directora':'o Director'} da escola:</p>`+
@@ -1029,7 +1057,7 @@ sign('A comissão de compras:',L('com'))+visto()+pres()],
 53:()=>[head('Termo de encerramento')+`<p>O presente processo contém ______ páginas de todos os documentos comprovativos da execução do fundo de ${ADE()}, que a escola foi atribuída, devidamente assinadas e autenticadas com o carimbo em uso nesta instituição.</p>`+visto()]
 };;
 function save(n,c){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c]));a.download=n;a.click()}
-const wrap=p=>'\ufeff<html><head><meta charset="utf-8"><style>body{font-family:"Times New Roman";font-size:12pt;margin:24px;line-height:1.4;color:#000}table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:4px 6px;vertical-align:top}h1,h2,h3{text-align:center}@media print{body{margin:12mm}.no-print{display:none!important}}</style></head><body>'+p.join('<br clear="all" style="page-break-before:always">')+'</body></html>';
+const wrap=p=>'\ufeff<html><head><meta charset="utf-8"><style>@page{size:A4;margin:14mm 12mm}body{font-family:"Times New Roman";font-size:12pt;margin:0;line-height:1.35;color:#000}table{border-collapse:collapse;width:100%}td,th{border:1px solid #333;padding:4px 6px;vertical-align:top}h1,h2,h3{text-align:center}.a4-page{page-break-after:always;padding:2mm 0}.a4-page:last-child{page-break-after:auto}@media print{body{margin:0}.no-print{display:none!important}}</style></head><body>'+p.map(function(html){return '<div class="a4-page">'+html+'</div>'}).join('')+'</body></html>';
 const need=n=>n>=19&&n!=13&&n!=53&&n!=26&&n!=30&&n!=1&&n!=2||n==26;
 function one(n){if(over()){alert('O valor ultrapassa a tranche. Corrija as quantidades.');return}if(need(n)&&win()<0){alert('Preencha os preços dos três fornecedores primeiro.');return}save(String(n).padStart(2,'0')+' '+N[n-1]+'.doc',wrap(G[n]()))}
 function all(){if(over()){alert('O valor ultrapassa a tranche. Corrija as quantidades.');return}if(win()<0){alert('Preencha os preços dos três fornecedores primeiro.');return}save('Processo ADE '+S.ano+' '+S.tr+' tranche.doc',wrap(Object.keys(G).flatMap(n=>G[n]())))}
