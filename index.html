@@ -256,18 +256,18 @@ td input { min-width: 60px; }
 @media (max-width: 640px) {
   .grid-2 { grid-template-columns: 1fr; }
   table { min-width: 0; }
-  #t tr:first-child, #c tr:first-child { display: none; }
-  #t, #t tbody, #t tr, #t td,
+  #t tr:first-child, #c tr:first-child, #al-t tr:first-child { display: none; }
+  #t, #t tbody, #t tr, #t td, #al-t, #out-t, #al-t tbody, #out-t tbody, #al-t tr, #out-t tr, #al-t td, #out-t td,
   #c, #c tbody, #c tr, #c td { display: block; width: 100%; }
-  #t tr, #c tr {
+  #t tr, #c tr, #al-t tr, #out-t tr {
     border: 1px solid var(--line);
     border-radius: 8px;
     margin: 10px 0;
     padding: 8px;
     background: var(--card);
   }
-  #t td, #c td { border: 0; padding: 4px 0; }
-  #t td::before, #c td::before {
+  #t td, #c td, #al-t td, #out-t td { border: 0; padding: 4px 0; }
+  #t td::before, #c td::before, #al-t td::before, #out-t td::before {
     content: attr(data-l);
     display: block;
     font-size: 12px;
@@ -469,7 +469,8 @@ body.theme-dark .auth-tabs button.active {
   <nav class="tabs" role="tablist">
     <button class="tab-btn active" data-tab="dados" role="tab" aria-selected="true">Dados</button>
     <button class="tab-btn" data-tab="bens" role="tab" aria-selected="false">Bens</button>
-    <button class="tab-btn" data-tab="avisos" role="tab" aria-selected="false">Avisos</button>
+    <button class="tab-btn" data-tab="alimentos" role="tab" aria-selected="false">Alimentos</button>
+<button class="tab-btn" data-tab="avisos" role="tab" aria-selected="false">Avisos</button>
     <button class="tab-btn" data-tab="processo" role="tab" aria-selected="false">Processo</button>
     <button class="tab-btn" data-tab="backup" role="tab" aria-selected="false">Cópia de segurança</button>
   </nav>
@@ -488,7 +489,15 @@ body.theme-dark .auth-tabs button.active {
     <p id="res"></p>
   </section>
 
-  <section id="tab-avisos" class="tab-panel" role="tabpanel">
+  <section id="tab-alimentos" class="tab-panel"><h2>Tabela comparativa: alimentos de exame</h2>
+<label>Fornecedores (separados por ;)<input id="al-forn" oninput="S.fornal=this.value;keep();res()"></label>
+<div style="overflow-x:auto"><table id="al-t"></table></div>
+<p id="al-res"></p>
+<h2>Outras despesas</h2>
+<div style="overflow-x:auto"><table id="out-t"></table></div>
+<button onclick="addOut()">Adicionar despesa</button>
+<button onclick="addAl()">Adicionar bem</button> <button onclick="carregarAl()">Carregar tabela da 2.ª tranche 2026</button> <button onclick="previewOne(32)">Pré-visualizar n.º 32</button></section>
+<section id="tab-avisos" class="tab-panel" role="tabpanel">
     <h2>Avisos do guião</h2>
     <div id="av"></div>
   </section>
@@ -852,13 +861,33 @@ Ancinhos plásticos,5,195,170,150,2
 Toner D203L,1,4000,3800,3500,1
 Pasta de processo de alunos,60,35,30,35,60
 Cópias,300,3,3,2.5,218,1`.split('\n').map(l=>{const a=l.split(',');return[a[0],...[1,2,3,4,5,6].map(k=>+a[k]||0),'']})};
-const blank=()=>({ano:String(new Date().getFullYear()),tr:'',val:'',escola:'',cod:'',dir:'',pres:'',com:'',rec:'',forn:'',banco:'',cheque:'',drec:'',aut:'',dp:'',dab:'',dent:'',dpg:'',ov:{},i:[['',1,0,0,0,1,0,'']]});
+const ALIM={"fornal": "SANSÃO COMERCIAL; ESPLANADA DUAS SOMBRAS", "al": [["Frangos", 3, 385, 450, 0, 0, 3], ["Carapau n0 18 em quilograma", 3, 275, 300, 0, 0, 3], ["Feijão em quilogramas", 2, 120, 150, 0, 0, 2], ["Arroz em quilogramas", 5, 70, 100, 0, 0, 5], ["Farinha de milho em quilograma", 3, 60, 80, 0, 0, 3], ["Barra de manteiga", 1, 95, 100, 0, 0, 1], ["Pacotes massa esparguete", 3, 40, 50, 0, 0, 3], ["Açúcar em kg", 2, 110, 120, 0, 0, 2], ["Embalagem de Dois litros refrigerante", 1, 650, 700, 0, 0, 1], ["Sal em kg", 1, 50, 80, 0, 0, 1], ["Caldo em pacotes", 10, 7, 8, 0, 0, 10], ["Caixa de água meio litro", 1.5, 450, 500, 0, 0, 1.5], ["Pacote de rebuçados", 2, 100, 150, 0, 0, 2], ["Uma Dúzia e meia de ovos", 1.5, 200, 250, 200, 250, 1.5], ["Óleo em litros", 3, 530, 350, 530, 550, 3], ["Pacote Five Rose", 1, 120, 150, 0, 0, 1], ["Cebola em kg", 2, 100, 150, 0, 150, 2], ["Alho em kg", 0.5, 150, 200, 150, 200, 0.5], ["Pepino em kg", 1, 50, 50, 0, 0, 1], ["Pão", 36, 7, 8, 0, 0, 35]], "out": [["Guias", 4, 150]]};
+const sub=(r,j)=>+r[4+j]||r[1]*r[2+j];
+const totAl=j=>(S.al||[]).reduce((s,r)=>s+sub(r,j),0);
+function winAl(){const a=(S.al||[]).filter(r=>r[0]);if(!a.length)return -1;let b=-1;[0,1].forEach(j=>{if(a.every(r=>sub(r,j)>0)&&(b<0||totAl(j)<totAl(b)))b=j});return b}
+const difAl=()=>(S.al||[]).filter(r=>[0,1].some(j=>+r[4+j]&&Math.abs(r[4+j]-r[1]*r[2+j])>.001)).map(r=>r[0]);
+const resAl=()=>{const w=winAl();return w<0?'Preencha os preços para apurar o vencedor dos alimentos.':'Vencedor: '+(L('fornal')[w]||'fornecedor '+(w+1))+', '+mt(totAl(w))};
+function docAl(){const f=[0,1].map(j=>L('fornal')[j]||'Fornecedor '+(j+1));return head('Tabela comparativa dos preços das propostas dos fornecedores. Despesa de Exame, '+ADE())+tab(['N°','Descrição','Qtd.',...f.flatMap(n=>[n+'<br>Preço unit.','Subtotal'])],[...S.al.map((r,n)=>[n+1,esc(r[0]),r[1],...[0,1].flatMap(j=>[mt(r[2+j]),mt(sub(r,j))])]),['<b>TOTAL</b>','','','','<b>'+mt(totAl(0))+'</b>','','<b>'+mt(totAl(1))+'</b>']])+'<p><b>Resultado do concurso.</b> '+resAl()+', IVA incluído.</p>'+sign('A comissão de compras:',L('com'))}
+const qAl=r=>r[6]===undefined||r[6]===''?+r[1]:+r[6];
+const custoAl=r=>{const w=winAl();if(w<0)return 0;return qAl(r)==+r[1]?sub(r,w):qAl(r)*r[2+w]};
+const compAl=()=>winAl()<0?[]:(S.al||[]).filter(r=>r[0]&&qAl(r)>0);
+const exAl=()=>compAl().reduce((s,r)=>s+custoAl(r),0);
+const outras=()=>(S.out||[]).filter(r=>r[0]&&+r[1]>0);
+const exOut=()=>outras().reduce((s,r)=>s+r[1]*r[2],0);
+const extras=()=>[...compAl().map(r=>[r[0],qAl(r),custoAl(r),L('fornal')[winAl()]||'']),...outras().map(r=>[esc(r[0]),r[1],r[1]*r[2],'—'])].map((x,i)=>i<compAl().length?[esc(x[0]),x[1],x[2],x[3]]:x);
+function addOut(){S.out.push(['',1,0]);keep();draw()}
+function drawOut(){document.getElementById('out-t').innerHTML=(S.out||(S.out=[])).map((r,n)=>'<tr>'+['Despesa','Qtd.','Preço unit.'].map((l,c)=>`<td data-l="${l}"><input ${c?'type="number" min="0" step="any"':''} value="${esc(r[c])}" oninput="S.out[${n}][${c}]=${c?'+this.value':'this.value'};keep();res()">`).join('')+`<td><button onclick="S.out.splice(${n},1);keep();draw()">Apagar</button>`).join('')}
+function drawAl(){const d=S.al||(S.al=[]);document.getElementById('al-forn').value=S.fornal||'';
+document.getElementById('al-t').innerHTML='<tr><th>Bem<th>Qtd.<th>Preço 1<th>Preço 2<th>Subtotal 1 (manual)<th>Subtotal 2 (manual)<th>Qtd. comprada<th></tr>'+d.map((r,n)=>'<tr>'+['Bem','Qtd.','Preço 1','Preço 2','Subtotal 1 (manual)','Subtotal 2 (manual)','Qtd. comprada'].map((l,c)=>`<td data-l="${l}"><input ${c?'type="number" min="0" step="any"':''} value="${c>3&&c<6&&!+r[c]?'':esc(r[c]??'')}" ${c==6?'placeholder="igual à Qtd."':c>3?'placeholder="automático"':''} oninput="S.al[${n}][${c}]=${c==6?'this.value===\'\'?\'\':+this.value':c?'+this.value':'this.value'};keep();res()">`).join('')+`<td><button onclick="S.al.splice(${n},1);keep();draw()">Apagar</button>`).join('')}
+function addAl(){S.al.push(['',1,0,0,0,0]);keep();draw()}
+function carregarAl(){if(S.al.length&&!confirm('Substituir a tabela de alimentos pela da 2.ª tranche 2026?'))return;Object.assign(S,JSON.parse(JSON.stringify(ALIM)));keep();draw();res()}
+const blank=()=>({fornal:'',al:[],out:[],ano:String(new Date().getFullYear()),tr:'',val:'',escola:'',cod:'',dir:'',pres:'',com:'',rec:'',forn:'',banco:'',cheque:'',drec:'',aut:'',dp:'',dab:'',dent:'',dpg:'',ov:{},i:[['',1,0,0,0,1,0,'']]});
 let S=blank(),CUR=null;
 const keep=()=>{if(!CUR)return;try{localStorage.setItem('ade_data_'+CUR,JSON.stringify(S))}catch(e){}};
 function carregarDados(id,u){CUR=id;S=blank();let raw=null;try{raw=localStorage.getItem('ade_data_'+id);if(!raw&&localStorage.getItem('ade')){raw=localStorage.getItem('ade');localStorage.removeItem('ade')}}catch(e){}
  try{if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
  if(u){S.escola=u.escola;S.dir=u.nomeDir;S.cargo=u.cargo||'Director';S.provincia=u.provincia||'';S.sdejt=u.sdejt||'';S.zip=u.zip||''}keep()}
-function carregarExemplo(){if(!confirm('Substituir os dados actuais pelo exemplo (2.ª tranche 2026 da Escola Primária de Chitsongo)?'))return;S=Object.assign(blank(),JSON.parse(JSON.stringify(EXEMPLO)),{escola:S.escola,dir:S.dir});keep();draw()}
+function carregarExemplo(){if(!confirm('Substituir os dados actuais pelo exemplo (2.ª tranche 2026 da Escola Primária de Chitsongo)?'))return;S=Object.assign(blank(),JSON.parse(JSON.stringify(EXEMPLO)),JSON.parse(JSON.stringify(ALIM)),{escola:S.escola,dir:S.dir});keep();draw()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const L=k=>S[k].split(';').map(x=>esc(x.trim())).filter(x=>x);
 const mt=n=>n.toLocaleString('pt-PT',{minimumFractionDigits:2,useGrouping:'always'})+' MT';
@@ -868,7 +897,7 @@ const tot=j=>S.i.reduce((s,r)=>s+r[1]*r[2+j],0);
 function win(){let b=-1;if(L('forn').length<3||!S.i.some(r=>r[1]>0))return -1;L('forn').slice(0,3).forEach((_,j)=>{if(S.i.every(r=>r[2+j]>0)&&(b<0||tot(j)<tot(b)))b=j});return b}
 const W=()=>L('forn')[win()],V=()=>mt(tot(win()));
 const pg=()=>S.dpg||S.dent;
-const ex=()=>win()<0?0:S.i.reduce((s,r)=>s+r[5]*r[2+win()],0);
+const ex=()=>exOut()+exAl()+(win()<0?0:S.i.reduce((s,r)=>s+r[5]*r[2+win()],0));
 const over=()=>+S.val>0&&win()>=0&&(tot(win())>+S.val||ex()>+S.val);
 const DEF=()=>{const m={};[[2,'aut'],[4,'aut'],[5,'aut'],[24,'aut'],[25,'aut'],[26,'dab'],[28,'dab'],[29,'dab'],[30,'dp'],[31,'dp'],[32,'dab'],[33,'dab'],[34,'dab'],[35,'dab'],[36,'dab'],[37,'dab'],[38,'dab'],[39,'dent'],[40,'dent'],[41,'dent'],[42,'dent'],[43,'dent'],[44,'dent'],[46,'dent'],[13,'dent'],[19,'dent']].forEach(([n,k])=>m[n]=S[k]);m[45]=pg();m[53]=pg();return m};
 const DT=n=>(S.ov||{})[n]||DEF()[n]||'';
@@ -882,7 +911,7 @@ if(S.dp&&S.dab&&S.dab>add3(S.dp,5))o.push('As cotações devem ser apresentadas 
 w(35,32,3,'A comunicação de adjudicação (n.º 35) deve ser feita até 3 dias depois da decisão (n.º 32).');w(36,33,3,'O anúncio (n.º 36) deve ser assinado até 3 dias depois da recomendação (n.º 33).');
 if(S.dpg&&DT(44)&&S.dpg>add3(DT(44),30))o.push('O pagamento deve ser feito até 30 dias depois da entrega da factura (n.º 44).');
 if(!(+S.val>0))o.push('Indique o valor da tranche.');else if(win()>=0){if(tot(win())>+S.val)o.push('O valor adjudicado ('+mt(tot(win()))+') ultrapassa o valor da tranche ('+mt(+S.val)+'). Reduza as quantidades pedidas: nenhum documento pode superar a tranche.');if(ex()>+S.val)o.push('O total executado no balancete ('+mt(ex())+') ultrapassa o valor da tranche ('+mt(+S.val)+').')}
-if(win()<0)o.push('Preencha os preços dos três fornecedores para apurar o menor preço avaliado.');if(L('forn').length<3)o.push('São necessárias no mínimo três cotações.');return o}
+if(win()<0)o.push('Preencha os preços dos três fornecedores para apurar o menor preço avaliado.');if(L('forn').length<3)o.push('São necessárias no mínimo três cotações.');const wa=winAl();if(difAl().length)o.push('Alimentos com subtotal manual diferente de quantidade × preço: '+difAl().join(', ')+'. Confirme.');return o}
 const tab=(h,r)=>`<table border="1" cellspacing="0" cellpadding="4" width="100%"><tr>${h.map(x=>'<th>'+x).join('')}</tr>${r.map(l=>'<tr>'+l.map(x=>'<td>'+x).join('')).join('')}</table>`;
 const sign=(t,a)=>`<p><b>${t}</b></p>`+a.map((n,i)=>`<p>${i+1}. ${n} ______________________</p>`).join('');
 const visto=()=>{const cargo=S.cargo||'Director';const art=cargo==='Directora'?'A':'O';return `<p>${art} ${esc(cargo)} da Escola<br><br>______________________<br>${esc(S.dir)}</p>`};
@@ -893,6 +922,39 @@ const localNome=()=>{const e=S.escola||'';const m=e.match(/de\s+(.+)$/i);return 
 const cd=n=>`<p>${esc(localNome())}, aos ${data(DT(n))}</p>`;
 const custoItem=r=>{const w=win();return w<0?0:(+r[5]||0)*(+r[2+w]||0)};
 const itensComprados=()=>S.i.filter(r=>r[5]>0&&r[0]);
+const porExtenso=(function(){
+  const u=['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','catorze','quinze','dezasseis','dezassete','dezoito','dezanove'];
+  const d=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  const c=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+  function ate999(n){
+    n=Math.floor(Math.abs(n));
+    if(n===0)return 'zero';
+    if(n===100)return 'cem';
+    if(n<20)return u[n];
+    if(n<100){const de=Math.floor(n/10),un=n%10;return d[de]+(un?' e '+u[un]:'')}
+    const ce=Math.floor(n/100),r=n%100;return c[ce]+(r?' e '+ate999(r):'');
+  }
+  return function(n){
+    n=Math.floor(Math.abs(+n||0));
+    if(n===0)return 'zero';
+    if(n<1000)return ate999(n);
+    if(n<1000000){
+      const m=Math.floor(n/1000),r=n%1000;
+      const mil=m===1?'mil':ate999(m)+' mil';
+      return mil+(r?' e '+ate999(r):'');
+    }
+    const mi=Math.floor(n/1000000),r=n%1000000;
+    const milhao=mi===1?'um milhão':ate999(mi)+' milhões';
+    return milhao+(r?' e '+porExtenso(r):'');
+  };
+})();
+const dataExtenso=d=>{
+  if(!d)return '____ de ________ de ____';
+  const x=new Date(d+'T12:00');
+  const dias=['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','catorze','quinze','dezasseis','dezassete','dezoito','dezanove','vinte','vinte e um','vinte e dois','vinte e três','vinte e quatro','vinte e cinco','vinte e seis','vinte e sete','vinte e oito','vinte e nove','trinta','trinta e um'];
+  const meses=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  return dias[x.getDate()]+' de '+meses[x.getMonth()]+' de '+porExtenso(x.getFullYear());
+};
 const cot=()=>tab(['N°','Descrição','Qtd.',...L('forn').flatMap(f=>[f+'<br>Preço unit.','Subtotal'])],[...S.i.map((r,n)=>[n+1,esc(r[0]),r[1],...[2,3,4].flatMap(c=>[mt(r[c]),mt(r[1]*r[c])])]),['<b>Subtotal com IVA incluso</b>','','',...[0,1,2].flatMap(j=>['','<b>'+mt(tot(j))+'</b>'])]]);
 const bal=c=>[0,1].map(p=>{const a=S.i.filter(r=>+!!r[6]==p&&r[5]>0);return head('Balancete de execução orçamental dos bens e serviços '+(p?'ao critério da escola (30%)':'elegíveis (70%)'))+tab(['Bens','Valor (em meticais)'],[...a.map(r=>[esc(r[0])+' ('+r[5]+')',mt(r[5]*r[c])]),['<b>Total</b>','<b>'+mt(a.reduce((s,r)=>s+r[5]*r[c],0))+'</b>']])+cd(19)+sign('A comissão de compras:',L('com'))+visto()+pres()});
 const G={
@@ -920,7 +982,7 @@ const G={
 },
 10:()=>{
   const itens=itensComprados();
-  const total=itens.reduce((s,r)=>s+custoItem(r),0);
+  const total=itens.reduce((s,r)=>s+custoItem(r),0)+exAl()+exOut();
   const cod=(S.cod||'').replace(/\D/g,'').padStart(5,' ').slice(0,5).split('');
   const valTranche=S.val?mt(+S.val):'__________';
   const tr=esc(S.tr||'');
@@ -940,7 +1002,7 @@ const G={
 <td>${S.drec?data(S.drec):'____/____/________'}</td></tr></table>
 <p style="font-size:10pt">Liste os materiais e serviços adquiridos. Anexe os comprovativos numerados sequencialmente.</p>`+
 tab(['Ordem','Materiais e serviços adquiridos','Quantidade','Custo total'],
-  itens.map((r,n)=>[n+1,esc(r[0]),r[5],mt(custoItem(r))]).concat([['','<b>Valor total:</b>','',`<b>${mt(total)}</b>`]]))+
+  itens.map((r,n)=>[n+1,esc(r[0]),r[5],mt(custoItem(r))]).concat(extras().map((x,n)=>[itens.length+n+1,x[0],x[1],mt(x[2])]),[['','<b>Valor total:</b>','',`<b>${mt(total)}</b>`]]))+
 `<table border="0" width="100%" style="margin-top:16px;font-size:10pt"><tr>
 <td width="33%"><b>Director da Escola</b><br><br>______________________<br>${esc(S.dir)}<br>Data: ____/____/________</td>
 <td width="33%"><b>Presidente do Conselho</b><br><br>______________________<br>${esc(S.pres||'')}<br>Data: ____/____/________</td>
@@ -994,15 +1056,50 @@ tab(['Ordem','Materiais e serviços adquiridos','Quantidade','Custo total'],
 tab(['Ordem','Descrição do produto','Quant.'],itensComprados().map((r,n)=>[n+1,esc(r[0]),r[5]]))+
 `<p>Por ser verdade, abaixo assinam a comissão de compras e ${(S.cargo||'Director')==='Directora'?'a Directora':'o Director'} da escola:</p>`+
 sign('Comissão de compras:',L('com'))+visto()],
-19:()=>[...bal(2+win()),head('Resumo do balancete')+tab(['Descrição','Valor'],[['Valor da tranche',mt(+S.val)],['Total executado (70% + 30%)',mt(ex())],['<b>Saldo a devolver (n.º 16)</b>','<b>'+mt(+S.val-ex())+'</b>']])+cd(19)+sign('A comissão de compras:',L('com'))+visto()+pres()],
-20:()=>[head('Acta de reunião de planificação de ADE — '+esc(S.tr)+' Tranche/'+esc(S.ano))+
-`<p>Aos ${data(S.aut||DT(20)||'')}, realizou-se a reunião de planificação do ${ADE()}, com a participação da Direcção da escola e membros do Conselho da Escola. A reunião foi presidida por <b>${esc(S.pres||'__________')}</b>.</p>
-<p><b>Pontos de agenda:</b> divulgação da disponibilidade do ADE; planificação da ${esc(S.tr)} tranche; criação das comissões de gestão; diversos.</p>
-<p>Foi planificado o valor de <b>${S.val?mt(+S.val):'__________ MT'}</b> e elaborada a lista de bens e serviços a adquirir.</p>
-<p><b>Comissão de compras:</b> ${L('com').join('; ')||'__________'}</p>
-<p><b>Comissão de recepção:</b> ${L('rec').join('; ')||'__________'}</p>
-<p>Nada mais havendo a tratar, foi encerrada a reunião, da qual se lavrou a presente acta.</p>`+
-pres()+`<p>A secretaria: ______________________</p>`+visto()],
+19:()=>[...bal(2+win()),...(extras().length?[head('Balancete de execução orçamental: despesa de exame e outras despesas')+tab(['Bens','Valor (em meticais)'],[...extras().map(x=>[x[0]+' ('+x[1]+')',mt(x[2])]),['<b>Total</b>','<b>'+mt(exAl()+exOut())+'</b>']])+cd(19)+sign('A comissão de compras:',L('com'))+visto()+pres()]:[]),head('Resumo do balancete')+tab(['Descrição','Valor'],[['Valor da tranche',mt(+S.val)],['Total executado',mt(ex())],['<b>Saldo a devolver (n.º 16)</b>','<b>'+mt(+S.val-ex())+'</b>']])+cd(19)+sign('A comissão de compras:',L('com'))+visto()+pres()],
+20:()=>{
+  const dataReuniao=S.aut||DT(20)||'';
+  const valorN=+S.val||0;
+  const valorTxt=valorN?porExtenso(valorN)+' meticais':'__________ meticais';
+  const valorFmt=valorN?mt(valorN):'__________ MT';
+  const itens=S.i.filter(r=>r[0]&&(+r[1]>0||+r[5]>0));
+  const lista=itens.map((r,i)=>{
+    const q=+r[1]||+r[5]||0;
+    const qTxt=porExtenso(q);
+    return (i+1)+'.º — '+esc(r[0])+', na quantidade de '+qTxt+' ('+q+')';
+  }).join('; ')+(itens.length?'.':'');
+  const listaHtml=itens.length
+    ? '<ol style="margin:8px 0 12px 20px">'+itens.map((r,i)=>{
+        const q=+r[1]||+r[5]||0;
+        return '<li style="margin:4px 0"><b>'+esc(r[0])+'</b> — quantidade: '+porExtenso(q)+' ('+q+')</li>';
+      }).join('')+'</ol>'
+    : '<p>Ainda não foram definidos os bens e serviços a adquirir.</p>';
+  const comTxt=L('com').length?L('com').map((n,i)=>(i+1)+'. '+n).join('; '):'a designar';
+  const recTxt=L('rec').length?L('rec').map((n,i)=>(i+1)+'. '+n).join('; '):'a designar';
+  const presNome=esc(S.pres||'__________');
+  const dirNome=esc(S.dir||'__________');
+  const cargo=S.cargo||'Director';
+  const artDir=cargo==='Directora'?'a Directora':'o Director';
+  return [head('Acta de divulgação e planificação de ADE — '+esc(S.tr)+' Tranche/'+esc(S.ano))+
+`<p>Aos ${dataExtenso(dataReuniao)}, na ${esc(S.escola)}, realizou-se a reunião de <b>divulgação e planificação</b> do ${ADE()}, com a participação da Direcção da escola e dos membros do Conselho da Escola. A reunião foi presidida por <b>${presNome}</b>, Presidente do Conselho da Escola, que, após a oração de abertura, declarou aberta a sessão e apresentou os pontos de agenda.</p>
+<p><b>Pontos de agenda:</b></p>
+<ol style="margin:6px 0 12px 20px">
+<li>Divulgação da disponibilidade do fundo de Apoio Directo às Escolas (ADE);</li>
+<li>Planificação da ${esc(S.tr||'____')} tranche do ano de ${esc(S.ano||'____')};</li>
+<li>Criação das comissões de gestão do fundo de ADE;</li>
+<li>Diversos.</li>
+</ol>
+<p>No ponto relativo à divulgação, ${artDir} da escola, <b>${dirNome}</b>, informou que o valor atribuído à escola para a ${esc(S.tr||'____')} tranche do ADE/${esc(S.ano||'____')} é de <b>${valorFmt}</b> (por extenso: <b>${valorTxt}</b>). Em seguida, passou-se à planificação dos bens e serviços a adquirir com o referido fundo.</p>
+<p><b>Bens e serviços planificados</b> (por ordem, designação e quantidade):</p>
+${listaHtml}
+<p>Ainda no mesmo ponto, procedeu-se à criação das comissões de gestão do fundo, com a seguinte composição:</p>
+<p><b>Comissão de compras:</b> ${comTxt}.</p>
+<p><b>Comissão de recepção:</b> ${recTxt}.</p>
+<p>Nos diversos, ${artDir} da escola exortou todos os presentes a empenharem-se nos respectivos sectores, a bem do bom funcionamento da instituição e da correcta aplicação dos fundos do ADE.</p>
+<p>E, nada mais havendo a tratar, o Presidente do Conselho da Escola declarou encerrada a reunião, da qual se lavrou a presente acta, que, depois de lida e aprovada, vai ser assinada pelo Presidente do Conselho e pela secretaria.</p>
+`+pres()+`<p>A secretaria: ______________________</p>`+visto()];
+},
+
 23:()=>[head('Formalização das comissões de gestão do fundo de apoio directo às escolas ('+ADE()+')')+
 `<p>De acordo com as normas de gestão do fundo de ADE, reflectidas no Manual de Procedimentos, foram criadas as seguintes comissões de gestão:</p>
 <p><b>Comissão de compras</b></p>`+L('com').map((n,i)=>`<p>${i+1}. ${n}</p>`).join('')+
@@ -1019,7 +1116,7 @@ cd(23)+visto()+pres()],
   `<p>A direcção da ${esc(S.escola)} vem por meio deste submeter o pedido de apresentação ${t} ao fornecedor <b>${W()||'__________'}</b>, para fins de celebração de contrato, visando o fornecimento de bens e serviços no âmbito de ${ADE()}.</p>
 <p>Pede deferimento.</p>`+cd(n)+sign('A comissão de compras:',L('com'))+visto()),
 30:()=>L('forn').map(f=>head('Pedido de cotações (convite público), '+ADE())+`<p><b>Entidade contratante:</b> ${esc(S.escola)}<br><b>Modalidade de contratação:</b> Concurso por Cotações<br><b>Objecto:</b> fornecimento de bens</p><p>Segundo o artigo 93 do Regulamento aprovado pelo Decreto 79/2022, de 30 de Dezembro, a escola pede ao concorrente <b>${f}</b> cotações dos bens abaixo. As cotações devem ser entregues na escola, sala 1, até ${data(S.dab)}, às 09:30, e serão abertas no mesmo dia e local, às 10:00. Devem ser apresentadas no prazo de cinco (5) dias a contar da recepção deste convite, num envelope selado com a indicação completa do concorrente e do objecto. O contrato será regido pelo Decreto 79/2022, de 30 de Dezembro, e o preço final não será sujeito a qualquer ajustamento durante a execução do contrato.</p>`+tab(['N°','Designação e especificações técnicas','Quantidade'],S.i.map((r,n)=>[n+1,esc(r[0])+(r[7]?' – '+esc(r[7]):''),r[1]]))+cd(30)+sign('A comissão de compras:',L('com'))+visto()+`<p><b>Confirmação da recepção do convite</b><br>Nome: ______________________<br>Endereço: ______________________<br>Contacto: ______________________</p>`),
-32:()=>[head('Acta de abertura dos envelopes das cotações e relatório de avaliação das propostas')+`<p>Aos ${data(DT(32))}, a comissão de compras, representada por ${L('com').join(', ')}, reuniu-se na sala n° 1 para abrir e analisar as cotações dos concorrentes ${L('forn').join(', ')}.</p><p>Nenhum concorrente foi desclassificado e todos os preços constam da tabela comparativa abaixo. Classificação pelo menor preço avaliado: ${L('forn').map((f,j)=>[f,tot(j)]).sort((a,b)=>a[1]-b[1]).map((x,i)=>(i+1)+'.º '+x[0]+' ('+mt(x[1])+')').join('; ')}.</p><p>Nos termos do artigo 94 do Decreto 79/2022, de 30 de Dezembro, recomenda-se a adjudicação ao concorrente <b>${W()}</b>, pelo preço de <b>${V()}</b>, com IVA incluso, por apresentar o menor preço avaliado e boa qualidade de material.</p>`+cot()+sign('A comissão de compras:',L('com'))+sign('Os concorrentes (assinam e carimbam, mesmo os desclassificados):',L('forn'))+visto()],
+32:()=>[head('Acta de abertura dos envelopes das cotações e relatório de avaliação das propostas')+`<p>Aos ${data(DT(32))}, a comissão de compras, representada por ${L('com').join(', ')}, reuniu-se na sala n° 1 para abrir e analisar as cotações dos concorrentes ${L('forn').join(', ')}.</p><p>Nenhum concorrente foi desclassificado e todos os preços constam da tabela comparativa abaixo. Classificação pelo menor preço avaliado: ${L('forn').map((f,j)=>[f,tot(j)]).sort((a,b)=>a[1]-b[1]).map((x,i)=>(i+1)+'.º '+x[0]+' ('+mt(x[1])+')').join('; ')}.</p><p>Nos termos do artigo 94 do Decreto 79/2022, de 30 de Dezembro, recomenda-se a adjudicação ao concorrente <b>${W()}</b>, pelo preço de <b>${V()}</b>, com IVA incluso, por apresentar o menor preço avaliado e boa qualidade de material.</p>`+cot()+sign('A comissão de compras:',L('com'))+sign('Os concorrentes (assinam e carimbam, mesmo os desclassificados):',L('forn'))+visto(),...(S.al&&S.al.some(r=>r[0])?[docAl()]:[])],
 33:()=>[head('Recomendação de adjudicação')+`<p>De acordo com o relatório de avaliação, à luz do artigo 62 do Regulamento aprovado pelo Decreto 79/2022, de 30 de Dezembro, a comissão de compras (júri) concluiu que a melhor proposta foi do concorrente <b>${W()}</b>, pelo preço de <b>${V()}</b>, IVA incluso, pelo que, a V. Excia melhor decidirá.</p>`+cd(33)+sign('A comissão de compras:',L('com'))+`<p>Autorizo: ______________________<br>${esc(S.dir)}</p>`],
 34:()=>[head('Nota de submissão da abertura de envelopes e análise das cotações')+`<p>A Comissão de compras serve-se desta nota para comunicar ao Conselho da Escola as deliberações atinentes ao pedido de cotações. Depois de reunir no dia ${data(DT(32))}, na secretaria da escola, a comissão de compras, representada por ${L('com').join(', ')}, comparou as cotações dos fornecedores <b>${L('forn').join(', ')}</b>. Foi apurado o concorrente <b>${W()||'__________'}</b>, em virtude de apresentar o menor preço e boa qualidade de material. A tabela comprovante da análise comparativa consta em anexo.</p>`+cd(34)+sign('Comissão de compras:',L('com'))+`<p><b>Visto do Presidente do Conselho da Escola</b><br><br>______________________<br>${esc(S.pres||'')}</p>`],
 35:()=>L('forn').map((f,j)=>head('Comunicação de adjudicação')+`<p>Comunica-se ao concorrente <b>${f}</b> que o objecto do concurso foi adjudicado ao concorrente <b>${W()}</b>, pelo valor de <b>${V()}</b>, com o IVA incluso, porque este concorrente apresentou o menor preço avaliado.</p>`+cd(35)+sign('A comissão de compras:',L('com'))+visto()+`<p>Recebido pelo concorrente (assinatura e carimbo): ______________________</p>`),
@@ -1040,7 +1137,7 @@ cd(23)+visto()+pres()],
 cd(38)+`<p><b>ENTIDADE CONTRATANTE</b><br><br>______________________<br>${esc(S.dir)}</p>
 <p><b>ENTIDADE CONTRATADA</b><br><br>______________________<br>${W()||'__________'}</p>`],
 39:()=>[head('Pedido de autorização do pagamento das despesas')+`<p>A comissão de compras solicita a V. Excia a autorização do pagamento da factura n.º ______ do fornecedor <b>${W()}</b>, no valor de <b>${V()}</b>, referente ao fornecimento de bens do ${ADE()}, de preferência por transferência bancária e no prazo de 30 dias após a entrega da factura (artigo 122 do Decreto 79/2022).</p>`+cd(39)+sign('A comissão de compras:',L('com'))+`<p>Autorizo: ______________________<br>${esc(S.dir)}</p>`],
-41:()=>[head('Termo de recepção dos bens')+`<p>Nos termos do artigo 131 do Decreto 79/2022, de 30 de Dezembro, no dia ${data(DT(41))} a comissão de compras recebeu do fornecedor <b>${W()}</b>, no local de entrega, os bens abaixo:</p>`+tab(['N°','Bem','Quantidade'],itensComprados().map((r,n)=>[n+1,esc(r[0]),r[5]]))+sign('A comissão de compras:',L('com'))+`<p>O fornecedor: ______________________</p>`],
+41:()=>{const l=[...itensComprados().map(r=>[esc(r[0]),r[5],custoItem(r),W()||'']),...extras()];const f=[...new Set(l.map(x=>x[3]).filter(x=>x&&x!='—'))];return [head('Termo de recepção dos bens e serviços')+`<p>Nos termos do artigo 131 do Decreto 79/2022, de 30 de Dezembro, no dia ${data(DT(41))} a comissão de compras recebeu, no local de entrega, os bens e serviços abaixo, no âmbito do ${ADE()}:</p>`+tab(['N°','Bem ou serviço','Quantidade','Fornecedor','Valor'],[...l.map((x,n)=>[n+1,x[0],x[1],x[3],mt(x[2])]),['','<b>Total</b>','','','<b>'+mt(ex())+'</b>']])+`<p>Valor da tranche: ${mt(+S.val||0)}. Saldo: ${mt((+S.val||0)-ex())}.</p>`+sign('A comissão de compras:',L('com'))+f.map(n=>`<p>O fornecedor ${n}: ______________________</p>`).join('')]},
 42:()=>[head('Solicitação de factura')+`<p>A direcção da ${esc(S.escola)} vem por meio deste solicitar factura ao fornecedor <b>${W()||'__________'}</b>, para fins de justificação do ${ADE()}, devendo o fornecedor enviar por meio de uma nota de envio acompanhada de recibo e guia de remessa.</p>
 <p>Pede deferimento.</p>`+cd(42)+sign('A comissão de compras:',L('com'))+visto()],
 51:()=>[head('Relatório Geral do Processo de ADE, '+esc(S.tr)+' Tranche/'+esc(S.ano))+
@@ -1061,8 +1158,8 @@ const wrap=p=>'\ufeff<html><head><meta charset="utf-8"><style>@page{size:A4;marg
 const need=n=>n>=19&&n!=13&&n!=53&&n!=26&&n!=30&&n!=1&&n!=2||n==26;
 function one(n){if(over()){alert('O valor ultrapassa a tranche. Corrija as quantidades.');return}if(need(n)&&win()<0){alert('Preencha os preços dos três fornecedores primeiro.');return}save(String(n).padStart(2,'0')+' '+N[n-1]+'.doc',wrap(G[n]()))}
 function all(){if(over()){alert('O valor ultrapassa a tranche. Corrija as quantidades.');return}if(win()<0){alert('Preencha os preços dos três fornecedores primeiro.');return}save('Processo ADE '+S.ano+' '+S.tr+' tranche.doc',wrap(Object.keys(G).flatMap(n=>G[n]())))}
-function res(){const w=win();document.getElementById('res').textContent=w<0?'Preencha todos os preços para apurar o vencedor.':'Vencedor: '+S.forn.split(';')[w].trim()+', '+mt(tot(w))+' | Tranche: '+mt(+S.val||0)+' | Saldo: '+mt((+S.val||0)-tot(w));const a=avisos();document.getElementById('av').innerHTML=a.length?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p class="ok">Sem avisos: as datas cumprem as regras do guião.</p>'}
-function draw(){g.innerHTML=Object.entries(F).map(([k,n])=>`<label>${n}<input value="${esc(S[k])}" oninput="S['${k}']=this.value;keep();res()"></label>`).join('');
+function res(){const w=win();document.getElementById('res').textContent=w<0?'Preencha todos os preços para apurar o vencedor.':'Vencedor: '+S.forn.split(';')[w].trim()+', '+mt(tot(w))+' | Tranche: '+mt(+S.val||0)+' | Alimentos: '+mt(exAl())+' | Outras: '+mt(exOut())+' | Total executado: '+mt(ex())+' | Saldo: '+mt((+S.val||0)-ex());document.getElementById('al-res').textContent=resAl();const a=avisos();document.getElementById('av').innerHTML=a.length?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p class="ok">Sem avisos: as datas cumprem as regras do guião.</p>'}
+function draw(){drawAl();drawOut();g.innerHTML=Object.entries(F).map(([k,n])=>`<label>${n}<input value="${esc(S[k])}" oninput="S['${k}']=this.value;keep();res()"></label>`).join('');
 k.innerHTML=Object.entries(K).map(([q,n])=>`<label>${n}<input type="date" value="${esc(S[q])}" oninput="S['${q}']=this.value;keep();res();rows()"></label>`).join('');
 t.innerHTML='<tr><th>Bem<th>Qtd. pedida<th>Preço 1<th>Preço 2<th>Preço 3<th>Qtd. comprada<th>30%<th>Especificação técnica<th></tr>'+S.i.map((r,n)=>'<tr>'+[0,1,2,3,4,5].map(c=>`<td data-l="${HL[c]}"><input ${c?'type="number" min="0" step="any"':''} value="${esc(r[c])}" oninput="S.i[${n}][${c}]=${c?'+this.value':'this.value'};keep();res()">`).join('')+`<td data-l="30% (critério da escola)"><input type="checkbox" ${r[6]?'checked':''} onchange="S.i[${n}][6]=+this.checked;keep()"><td data-l="Especificação técnica"><input value="${esc(r[7])}" oninput="S.i[${n}][7]=this.value;keep()"><td data-l=""><button onclick="S.i.splice(${n},1);keep();draw()">Apagar</button>`).join('');res();rows()}
 function rows(){c.innerHTML='<tr><th>N°<th>Documento<th>Data<th></tr>'+N.map((x,m)=>{const n=m+1,d=DEF()[n]!==undefined;return`<tr><td data-l="N°">${n}<td data-l="Documento">${x}<td data-l="Data">${d?`<input type="date" value="${DT(n)}" oninput="S.ov[${n}]=this.value;keep();res()">`:'—'}<td data-l="Ficheiro">${G[n]?`<button onclick="previewOne(${n})">Pré-visualizar</button> <button onclick="one(${n})">Word</button>`:(n==28||n==29?'com o n.º 26':'juntar')}`}).join('')}
