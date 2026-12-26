@@ -490,6 +490,7 @@ body.theme-dark .auth-tabs button.active {
   </section>
 
   <section id="tab-alimentos" class="tab-panel"><h2>Tabela comparativa: alimentos de exame</h2>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="al-on" style="width:auto" onchange="S.exame=this.checked;keep();res()">Esta tranche inclui despesa de exame</label>
 <label>Fornecedores (separados por ;)<input id="al-forn" oninput="S.fornal=this.value;keep();res()"></label>
 <div style="overflow-x:auto"><table id="al-t"></table></div>
 <p id="al-res"></p>
@@ -868,9 +869,9 @@ Cópias,300,3,3,2.5,218,1`.split('\n').map(l=>{const a=l.split(',');return[a[0],
 const ALIM={"fornal": "SANSÃO COMERCIAL; ESPLANADA DUAS SOMBRAS", "al": [["Frangos", 3, 385, 450, 0, 0, 3], ["Carapau n0 18 em quilograma", 3, 275, 300, 0, 0, 3], ["Feijão em quilogramas", 2, 120, 150, 0, 0, 2], ["Arroz em quilogramas", 5, 70, 100, 0, 0, 5], ["Farinha de milho em quilograma", 3, 60, 80, 0, 0, 3], ["Barra de manteiga", 1, 95, 100, 0, 0, 1], ["Pacotes massa esparguete", 3, 40, 50, 0, 0, 3], ["Açúcar em kg", 2, 110, 120, 0, 0, 2], ["Embalagem de Dois litros refrigerante", 1, 650, 700, 0, 0, 1], ["Sal em kg", 1, 50, 80, 0, 0, 1], ["Caldo em pacotes", 10, 7, 8, 0, 0, 10], ["Caixa de água meio litro", 1.5, 450, 500, 0, 0, 1.5], ["Pacote de rebuçados", 2, 100, 150, 0, 0, 2], ["Uma Dúzia e meia de ovos", 1.5, 200, 250, 200, 250, 1.5], ["Óleo em litros", 3, 530, 350, 530, 550, 3], ["Pacote Five Rose", 1, 120, 150, 0, 0, 1], ["Cebola em kg", 2, 100, 150, 0, 150, 2], ["Alho em kg", 0.5, 150, 200, 150, 200, 0.5], ["Pepino em kg", 1, 50, 50, 0, 0, 1], ["Pão", 36, 7, 8, 0, 0, 35]], "out": [["Guias", 4, 150]]};
 const sub=(r,j)=>+r[4+j]||r[1]*r[2+j];
 const totAl=j=>(S.al||[]).reduce((s,r)=>s+sub(r,j),0);
-function winAl(){const a=(S.al||[]).filter(r=>r[0]);if(!a.length)return -1;let b=-1;[0,1].forEach(j=>{if(a.every(r=>sub(r,j)>0)&&(b<0||totAl(j)<totAl(b)))b=j});return b}
-const difAl=()=>(S.al||[]).filter(r=>[0,1].some(j=>+r[4+j]&&Math.abs(r[4+j]-r[1]*r[2+j])>.001)).map(r=>r[0]);
-const resAl=()=>{const w=winAl();return w<0?'Preencha os preços para apurar o vencedor dos alimentos.':'Vencedor: '+(L('fornal')[w]||'fornecedor '+(w+1))+', '+mt(totAl(w))};
+function winAl(){if(S.exame===false)return -1;const a=(S.al||[]).filter(r=>r[0]);if(!a.length)return -1;let b=-1;[0,1].forEach(j=>{if(a.every(r=>sub(r,j)>0)&&(b<0||totAl(j)<totAl(b)))b=j});return b}
+const difAl=()=>(S.exame===false?[]:S.al||[]).filter(r=>[0,1].some(j=>+r[4+j]&&Math.abs(r[4+j]-r[1]*r[2+j])>.001)).map(r=>r[0]);
+const resAl=()=>{const w=winAl();return S.exame===false?'Despesa de exame não incluída nesta tranche.':w<0?'Preencha os preços para apurar o vencedor dos alimentos.':'Vencedor: '+(L('fornal')[w]||'fornecedor '+(w+1))+', '+mt(totAl(w))};
 function docAl(){const f=[0,1].map(j=>L('fornal')[j]||'Fornecedor '+(j+1));return head('Tabela comparativa dos preços das propostas dos fornecedores. Despesa de Exame, '+ADE())+tab(['N°','Descrição','Qtd.',...f.flatMap(n=>[n+'<br>Preço unit.','Subtotal'])],[...S.al.map((r,n)=>[n+1,esc(r[0]),r[1],...[0,1].flatMap(j=>[mt(r[2+j]),mt(sub(r,j))])]),['<b>TOTAL</b>','','','','<b>'+mt(totAl(0))+'</b>','','<b>'+mt(totAl(1))+'</b>']])+'<p><b>Resultado do concurso.</b> '+resAl()+', IVA incluído.</p>'+sign('A comissão de compras:',L('com'))}
 const qAl=r=>r[6]===undefined||r[6]===''?+r[1]:+r[6];
 const custoAl=r=>{const w=winAl();if(w<0)return 0;return qAl(r)==+r[1]?sub(r,w):qAl(r)*r[2+w]};
@@ -881,17 +882,17 @@ const exOut=()=>outras().reduce((s,r)=>s+r[1]*r[2],0);
 const extras=()=>[...compAl().map(r=>[r[0],qAl(r),custoAl(r),L('fornal')[winAl()]||'']),...outras().map(r=>[esc(r[0]),r[1],r[1]*r[2],'—'])].map((x,i)=>i<compAl().length?[esc(x[0]),x[1],x[2],x[3]]:x);
 function addOut(){S.out.push(['',1,0]);keep();draw()}
 function drawOut(){document.getElementById('out-t').innerHTML=(S.out||(S.out=[])).map((r,n)=>'<tr>'+['Despesa','Qtd.','Preço unit.'].map((l,c)=>`<td data-l="${l}"><input ${c?'type="number" min="0" step="any"':''} value="${esc(r[c])}" oninput="S.out[${n}][${c}]=${c?'+this.value':'this.value'};keep();res()">`).join('')+`<td><button onclick="S.out.splice(${n},1);keep();draw()">Apagar</button>`).join('')}
-function drawAl(){const d=S.al||(S.al=[]);document.getElementById('al-forn').value=S.fornal||'';
+function drawAl(){const d=S.al||(S.al=[]);document.getElementById('al-forn').value=S.fornal||'';document.getElementById('al-on').checked=S.exame!==false;
 document.getElementById('al-t').innerHTML='<tr><th>Bem<th>Qtd.<th>Preço 1<th>Preço 2<th>Subtotal 1 (manual)<th>Subtotal 2 (manual)<th>Qtd. comprada<th></tr>'+d.map((r,n)=>'<tr>'+['Bem','Qtd.','Preço 1','Preço 2','Subtotal 1 (manual)','Subtotal 2 (manual)','Qtd. comprada'].map((l,c)=>`<td data-l="${l}"><input ${c?'type="number" min="0" step="any"':''} value="${c>3&&c<6&&!+r[c]?'':esc(r[c]??'')}" ${c==6?'placeholder="igual à Qtd."':c>3?'placeholder="automático"':''} oninput="S.al[${n}][${c}]=${c==6?'this.value===\'\'?\'\':+this.value':c?'+this.value':'this.value'};keep();res()">`).join('')+`<td><button onclick="S.al.splice(${n},1);keep();draw()">Apagar</button>`).join('')}
 function addAl(){S.al.push(['',1,0,0,0,0]);keep();draw()}
-function carregarAl(){if(S.al.length&&!confirm('Substituir a tabela de alimentos pela da 2.ª tranche 2026?'))return;Object.assign(S,JSON.parse(JSON.stringify(ALIM)));keep();draw();res()}
-const blank=()=>({a21n:'',a21hi:'',a21hf:'',a21m:'',a21a:'',a21s:'',fornal:'',al:[],out:[],ano:String(new Date().getFullYear()),tr:'',val:'',escola:'',cod:'',dir:'',pres:'',com:'',rec:'',forn:'',banco:'',cheque:'',drec:'',aut:'',dp:'',dab:'',dent:'',dpg:'',ov:{},i:[['',1,0,0,0,1,0,'']]});
+function carregarAl(){if(S.al.length&&!confirm('Substituir a tabela de alimentos pela da 2.ª tranche 2026?'))return;Object.assign(S,JSON.parse(JSON.stringify(ALIM)),{exame:true});keep();draw();res()}
+const blank=()=>({val2:'',a21n:'',a21hi:'',a21hf:'',a21m:'',a21a:'',a21s:'',fornal:'',al:[],out:[],ano:String(new Date().getFullYear()),tr:'',val:'',escola:'',cod:'',dir:'',pres:'',com:'',rec:'',forn:'',banco:'',cheque:'',drec:'',aut:'',dp:'',dab:'',dent:'',dpg:'',ov:{},i:[['',1,0,0,0,1,0,'']]});
 let S=blank(),CUR=null;
 const keep=()=>{if(!CUR)return;try{localStorage.setItem('ade_data_'+CUR,JSON.stringify(S))}catch(e){}};
 function carregarDados(id,u){CUR=id;S=blank();let raw=null;try{raw=localStorage.getItem('ade_data_'+id);if(!raw&&localStorage.getItem('ade')){raw=localStorage.getItem('ade');localStorage.removeItem('ade')}}catch(e){}
  try{if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
  if(u){S.escola=u.escola;S.dir=u.nomeDir;S.cargo=u.cargo||'Director';S.provincia=u.provincia||'';S.sdejt=u.sdejt||'';S.zip=u.zip||''}keep()}
-function carregarExemplo(){if(!confirm('Substituir os dados actuais pelo exemplo (2.ª tranche 2026 da Escola Primária de Chitsongo)?'))return;S=Object.assign(blank(),JSON.parse(JSON.stringify(EXEMPLO)),JSON.parse(JSON.stringify(ALIM)),{escola:S.escola,dir:S.dir});keep();draw()}
+function carregarExemplo(){if(!confirm('Substituir os dados actuais pelo exemplo (2.ª tranche 2026 da Escola Primária de Chitsongo)?'))return;S=Object.assign(blank(),JSON.parse(JSON.stringify(EXEMPLO)),JSON.parse(JSON.stringify(ALIM)),{exame:true,escola:S.escola,dir:S.dir});keep();draw()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const L=k=>S[k].split(';').map(x=>esc(x.trim())).filter(x=>x);
 const mt=n=>n.toLocaleString('pt-PT',{minimumFractionDigits:2,useGrouping:'always'})+' MT';
@@ -997,6 +998,8 @@ const G={
   const valTranche=S.val?mt(+S.val):'__________';
   const tr=esc(S.tr||'');
   const is1=/1/.test(tr),is2=/2/.test(tr),isU=/únic|unic/i.test(tr);
+  const v=+S.val||0,o=+S.val2||v,m=x=>v?mt(x):'__________';
+  const alocado=m(isU?v:v+o),g1=is1?m(v):is2?m(o):'—',g2=is2?m(v):'—',gU=isU?m(v):'—';
   return [`<table border="0" width="100%"><tr>
 <td width="28%" style="font-size:10pt"><b>REPÚBLICA DE MOÇAMBIQUE</b><br>MINISTÉRIO DA EDUCAÇÃO E DESENVOLVIMENTO HUMANO</td>
 <td width="44%" style="text-align:center;font-size:11pt"><b>Apoio Directo às Escolas (Ensino Primário)</b><br><b>Anexo 4: Mapa de registo de materiais e serviços adquiridos</b></td>
@@ -1004,8 +1007,8 @@ const G={
 <table border="1" cellspacing="0" cellpadding="4" width="100%" style="margin:8px 0;font-size:10pt">
 <tr><th>Código</th><th>Designação da escola</th><th>Valor alocado</th><th>Gasto 1ª</th><th>Gasto 2ª</th><th>Tranche única</th></tr>
 <tr><td style="letter-spacing:.3em;text-align:center">${cod.map(d=>d||'_').join(' ')}</td><td>${esc(S.escola)}</td>
-<td style="text-align:right">${valTranche}</td><td style="text-align:right">${is1?valTranche:'—'}</td>
-<td style="text-align:right">${is2?valTranche:'—'}</td><td style="text-align:right">${isU?valTranche:'—'}</td></tr></table>
+<td style="text-align:right">${alocado}</td><td style="text-align:right">${g1}</td>
+<td style="text-align:right">${g2}</td><td style="text-align:right">${gU}</td></tr></table>
 <table border="1" cellspacing="0" cellpadding="4" width="100%" style="margin-bottom:10px;font-size:10pt">
 <tr><th>Tranche</th><th>Valor</th><th>Banco</th><th>N.º cheque</th><th>Data recepção fundos</th></tr>
 <tr><td>${tr||'____'}</td><td style="text-align:right">${valTranche}</td><td>${esc(S.banco||'')}</td><td>${esc(S.cheque||'')}</td>
@@ -1173,7 +1176,7 @@ itens.map((r,n)=>'<tr>'+td(n+1,c)+td(esc(r[0]))+td(r[1],c)+forn.map((_,j)=>td(n2
 `<table width="90%" align="center" cellspacing="0" style="border-collapse:collapse;width:90%;margin:0 auto"><tr>${td('Resultado do concurso',c+'background:#8ee08e;font-weight:bold').replace('<td','<td colspan="3"')}</tr><tr>${td('O vencedor do concurso e:',c+'vertical-align:middle;width:30%').replace('<td','<td rowspan="2"')}${td('Nome do Vencedor',c+'background:#8ee08e;font-weight:bold')}${td('com um valor com IVA incluso de:',c+'background:#8ee08e;font-weight:bold;font-size:8pt')}</tr><tr>${td(vence<0?'—':forn[vence],c+'font-size:11pt')}${td(vence<0?'—':n2(tots[vence]),c+'font-weight:bold')}</tr></table></div>`}
 function tabelas(){const p=[];const m=S.i.filter(r=>r[0]&&+r[1]>0);
 if(m.length)p.push(tc('Tabela de comparativa dos preços das propostas dos fornecedores Material de escritorio',[0,1,2].map(j=>L('forn')[j]||'Fornecedor '+(j+1)),m,(r,j)=>r[1]*r[2+j],win()));
-const a=(S.al||[]).filter(r=>r[0]);
+const a=S.exame===false?[]:(S.al||[]).filter(r=>r[0]);
 if(a.length)p.push(tc('Tabela de comparativa dos preços das propostas dos fornecedores Despesa de Exame',[0,1].map(j=>L('fornal')[j]||'Fornecedor '+(j+1)),a,sub,winAl()));
 return p}
 const verTabelas=()=>abrirPreview(wrap(tabelas()),'Tabela comparativa','Tabela comparativa.doc');
@@ -1200,7 +1203,7 @@ const need=n=>n!=20&&n!=21&&n>=19&&n!=13&&n!=53&&n!=26&&n!=30&&n!=1&&n!=2||n==26
 function one(n){if(over()){alert('O valor ultrapassa a tranche. Corrija as quantidades.');return}if(need(n)&&win()<0){alert('Preencha os preços dos três fornecedores primeiro.');return}save(String(n).padStart(2,'0')+' '+N[n-1]+'.doc',wrap(G[n]()))}
 function all(){if(over()){alert('O valor ultrapassa a tranche. Corrija as quantidades.');return}if(win()<0){alert('Preencha os preços dos três fornecedores primeiro.');return}save('Processo ADE '+S.ano+' '+S.tr+' tranche.doc',wrap(Object.keys(G).flatMap(n=>G[n]())))}
 function res(){const w=win();document.getElementById('res').textContent=w<0?'Preencha todos os preços para apurar o vencedor.':'Vencedor: '+S.forn.split(';')[w].trim()+', '+mt(tot(w))+' | Tranche: '+mt(+S.val||0)+' | Alimentos: '+mt(exAl())+' | Outras: '+mt(exOut())+' | Total executado: '+mt(ex())+' | Saldo: '+mt((+S.val||0)-ex());document.getElementById('al-res').textContent=resAl();const a=avisos();document.getElementById('av').innerHTML=a.length?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p class="ok">Sem avisos: as datas cumprem as regras do guião.</p>'}
-function draw(){drawAl();drawOut();Object.assign(F,{a21n:'Acta de vulneráveis: número',a21hi:'Acta de vulneráveis: hora de início (por extenso)',a21hf:'Acta de vulneráveis: hora de fim (por extenso)',a21m:'Acta de vulneráveis: presentes (Nome, Cargo; ...)',a21a:'Acta de vulneráveis: ausentes',a21s:'Acta de vulneráveis: secretário'});for(const q of ['a21n','a21hi','a21hf','a21m','a21a','a21s'])S[q]=S[q]||'';g.innerHTML=Object.entries(F).map(([k,n])=>`<label>${n}<input value="${esc(S[k])}" oninput="S['${k}']=this.value;keep();res()"></label>`).join('');
+function draw(){drawAl();drawOut();Object.assign(F,{val2:'Valor da outra tranche (vazio = igual a esta)',a21n:'Acta de vulneráveis: número',a21hi:'Acta de vulneráveis: hora de início (por extenso)',a21hf:'Acta de vulneráveis: hora de fim (por extenso)',a21m:'Acta de vulneráveis: presentes (Nome, Cargo; ...)',a21a:'Acta de vulneráveis: ausentes',a21s:'Acta de vulneráveis: secretário'});for(const q of ['a21n','a21hi','a21hf','a21m','a21a','a21s'])S[q]=S[q]||'';S.val2=S.val2||'';g.innerHTML=Object.entries(F).map(([k,n])=>`<label>${n}<input value="${esc(S[k])}" oninput="S['${k}']=this.value;keep();res()"></label>`).join('');
 k.innerHTML=Object.entries(K).map(([q,n])=>`<label>${n}<input type="date" value="${esc(S[q])}" oninput="S['${q}']=this.value;keep();res();rows()"></label>`).join('');
 t.innerHTML='<tr><th>Bem<th>Qtd. pedida<th>Preço 1<th>Preço 2<th>Preço 3<th>Qtd. comprada<th>30%<th>Especificação técnica<th></tr>'+S.i.map((r,n)=>'<tr>'+[0,1,2,3,4,5].map(c=>`<td data-l="${HL[c]}"><input ${c?'type="number" min="0" step="any"':''} value="${esc(r[c])}" oninput="S.i[${n}][${c}]=${c?'+this.value':'this.value'};keep();res()">`).join('')+`<td data-l="30% (critério da escola)"><input type="checkbox" ${r[6]?'checked':''} onchange="S.i[${n}][6]=+this.checked;keep()"><td data-l="Especificação técnica"><input value="${esc(r[7])}" oninput="S.i[${n}][7]=this.value;keep()"><td data-l=""><button onclick="S.i.splice(${n},1);keep();draw()">Apagar</button>`).join('');res();rows()}
 const limpa=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
